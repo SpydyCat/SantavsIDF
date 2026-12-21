@@ -1,0 +1,163 @@
+# Santa VS the IDF: Milestones
+
+Vertical slice scope (Design Doc §11): **EMP level → THE IRON DOME boss**, plus the menus and story framing around them.
+
+Legend: `[ ]` to do · `[x]` done and verified.
+
+## Definition of done (every milestone)
+
+A milestone is checked off only when all of these pass:
+
+1. `npm run typecheck` reports no errors (strict TypeScript).
+2. `npm test` passes (Vitest unit tests for every pure-logic system the milestone adds).
+3. `npm run build` produces a production bundle.
+4. `npm run smoke` passes: it loads the built game in the installed Chrome, drives it with scripted input, fails on any console error, and saves screenshots that I look at.
+5. The change is committed and pushed to `main`.
+
+## Decisions (Q&A, 2026-12-21)
+
+| Topic | Decision |
+| ----- | ----- |
+| Engine | TypeScript (strict) + Vite + Three.js |
+| Tests | Vitest (logic) + playwright-core driving the installed Chrome (smoke tests and screenshots) |
+| Art | Free CC0 / CC-BY asset packs. CC-BY attributions go in `Credits.txt`. Anything not found is logged in `ART_NEEDED.md` and gets a primitive stand-in until real art exists. |
+| Slice | EMP level → THE IRON DOME boss |
+| Git | Commit and push to `main` after each verified milestone |
+
+## Architecture in one paragraph
+
+The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Game logic never reads Three.js objects; each entity has a view that copies its state to a mesh, so all logic is unit-testable in Node. The simulation runs at a fixed 60 Hz step. The **no-off-screen-hits rule** (Design Doc §4.4) is enforced in code, not left to level design: an enemy may only start a windup or fire while its position projects inside the camera frame, and any telegraphed off-screen source shows an edge indicator.
+
+---
+
+## M0: Plan and docs
+
+- [x] `MILESTONES.md` (this file)
+- [x] `README.md`: what the game is, how to run, folder layout
+- [x] `Claude.md`: add the tech-stack decisions
+- [x] Commit and push
+
+## M1: Scaffold and render core
+
+**How:** `package.json` scripts (`dev`, `build`, `typecheck`, `test`, `smoke`), strict `tsconfig.json`, `vite.config.ts` serving `Assets/` as the public folder with a relative base path so the build runs from any host. `index.html` holds the canvas and a DOM overlay root for UI.
+
+- [ ] `src/core/Loop.ts`: fixed-timestep accumulator with a frame-time clamp (no spiral of death)
+- [ ] `src/render/toon.ts`: 3-band gradient map and a toon material factory
+- [ ] `src/render/Renderer.ts`: WebGLRenderer, outline pass (inverted-hull `OutlineEffect`), resize handling
+- [ ] `src/render/CameraRig.ts`: fixed-angle 3/4 perspective camera, smooth follow with aim lead, guaranteed minimum visible ground area for any aspect ratio, `isOnScreen(point, margin)`
+- [ ] Test scene: ground and a few toon-shaded, outlined objects
+- [ ] `scripts/smoke.mjs`: headless Chrome boot, console-error check, screenshot
+- [ ] Unit tests: loop accumulator, `isOnScreen`
+
+## M2: Input and movement
+
+**How:** `src/core/Input.ts` maps keyboard, mouse and gamepad into one `InputState` (move vector, aim direction, fire, hook, dash, special, pause). Mouse aim raycasts the cursor onto the ground plane. Gamepad uses the standard mapping with radial deadzones; the last device touched decides the aim mode. `src/world/collision.ts` has circle-vs-box resolution and segment-vs-box raycasts for line of sight.
+
+- [ ] Input abstraction (keyboard + mouse + gamepad, edge-triggered buttons)
+- [ ] Collision: circle vs axis-aligned boxes, slide along walls, segment raycast
+- [ ] `src/entities/Santa.ts`: acceleration-based movement, facing the aim direction
+- [ ] Sleigh-bell dash: burst of speed, brief invulnerability, cooldown
+- [ ] Test arena with walls
+- [ ] Unit tests: collision resolution, raycast, dash timing, deadzone
+- [ ] Smoke: scripted keys move Santa, and a wall blocks him
+
+## M3: Combat core
+
+**How:** a small `Health` model shared by everything that can be hurt; a projectile system for presents and enemy shots; area damage with falloff for present explosions; a hit flash on the view.
+
+- [ ] Present launcher: wrapped-present projectiles that explode on contact (small area damage)
+- [ ] Candy-cane hook: fires, latches onto an enemy, pulls it in, stuns it, breaks shields
+- [ ] Christmas Spirit meter: fills from damage dealt and kills
+- [ ] Silent Night: spends a full meter to stun every on-screen enemy and clear enemy shots
+- [ ] Cookies-and-milk health pickups
+- [ ] Training-dummy enemy
+- [ ] Unit tests: damage and falloff, meter, hook, pickups
+- [ ] Smoke: fire at a dummy until it dies
+
+## M4: Assets and art pass
+
+**How:** stage the downloaded CC0/CC-BY packs, copy only the files used into `Assets/Models` and `Assets/Sfx`, and list them in `src/assets/manifest.ts`. A loader wraps `GLTFLoader`, clones skinned models with `SkeletonUtils`, converts materials to toon materials, and drives animation clips. A preload screen shows progress.
+
+- [ ] Asset staging and selection (CC0 / CC-BY only, licenses verified from the pack files)
+- [ ] Manifest, loader, toon conversion, animation helper
+- [ ] Preload screen
+- [ ] Swap primitive stand-ins for models where art exists
+- [ ] CC-BY attributions added to `Credits.txt`
+- [ ] Gaps logged in `ART_NEEDED.md`
+- [ ] Smoke: every manifest asset loads with no errors, and the screenshot shows real art
+
+## M5: Enemies and AI
+
+**How:** one enemy state machine (idle → alert → reposition → windup → fire → cooldown, plus stunned and dead). Line of sight uses the M2 raycast. **Fire and windup are gated by `isOnScreen`.** Ranged enemies always show a visible windup.
+
+- [ ] Tech Soldier: laser-sight windup, then a short burst
+- [ ] Shielded Operator: front shield blocks presents (hook or EMP breaks it), close-range shove
+- [ ] Small Drone: flies over cover, drops bombs with a telegraphed ground circle
+- [ ] Off-screen indicators for telegraphed sources
+- [ ] Combat barks (satire of military PR language)
+- [ ] Unit tests: no windup or fire while off-screen, shield blocking arc, state transitions
+- [ ] Smoke: a mixed encounter plays out
+
+## M6: EMP mechanic
+
+**How:** `src/systems/Emp.ts` models a pulse (origin, radius, expansion time) that applies a timed **Scrambled** status to everything it reaches, friend or foe.
+
+- [ ] Santa scrambled: presents misfire (random spread, some fizzle)
+- [ ] Drones scrambled: they drop out of the sky
+- [ ] Shields scrambled: they fail
+- [ ] Laser sights scrambled: they wobble and shots go wide
+- [ ] Player-triggered pulses: shoot EMP canisters and sabotaged relays
+- [ ] Enemy-triggered pulses: jammer pylons pulse on a timer with a telegraph ring
+- [ ] Unit tests for every effect
+- [ ] Smoke: a pulse visibly disables a drone and a shield
+
+## M7: EMP level
+
+**How:** a data-driven level file (`src/content/levels/emp.ts`) with geometry, sections, encounters, triggers and checkpoints. On death, Santa respawns at the last checkpoint and completed encounters stay cleared.
+
+- [ ] Layout: radar and electronic-warfare compound on the edge of the Strip, built dense (tight lanes, cover, no long empty runs)
+- [ ] Objective chain: sabotage 3 relay nodes → plant the EMP device at the radar mast → defend it while it charges → detonate
+- [ ] Encounters using all M5 enemies and M6 pulses
+- [ ] Checkpoints and respawn
+- [ ] 3 Rudolph memory items, each unlocking a short scene
+- [ ] PA announcements and environmental jokes
+- [ ] Music: "EMP"
+- [ ] Unit tests: objective progression, checkpoint restore
+- [ ] Smoke: scripted run from start to detonation
+
+## M8: THE IRON DOME boss
+
+**How:** `src/content/bosses/ironDome.ts`, a boss arena and a three-phase controller, following the Design Doc §5 draft.
+
+- [ ] Phase 1: launcher batteries. Telegraphed ground-target missiles; interceptors shoot Santa's presents out of the air.
+- [ ] Phase 2: mobile radar with interceptor drones. A sweeping radar cone calls in drones.
+- [ ] Phase 3: the Dome core. Get inside and overload it with present explosions.
+- [ ] Boss health and phase HUD
+- [ ] Music: "THE IRON DOME"
+- [ ] Victory beat: the dome cracks
+- [ ] Unit tests: phase transitions, interceptor targeting, overload meter
+- [ ] Smoke: scripted boss kill
+
+## M9: Game flow and UI
+
+- [ ] State flow: Title (Main Menu track) → Act 0 intro → EMP level → THE IRON DOME → slice-complete screen
+- [ ] Pause menu, game over with retry from checkpoint
+- [ ] Settings (music and SFX volume, screen shake) and a controls screen
+- [ ] Credits screen (reads `Credits.txt`)
+- [ ] Save settings and progress to `localStorage`
+- [ ] Smoke: navigate every menu with keyboard only and with mouse only
+
+## M10: Audio and juice
+
+- [ ] SFX for every action and hit
+- [ ] Rudolph motif (bell, then silence) for memory scenes
+- [ ] Screen shake, hit-stop, particles
+- [ ] Smoke: no audio errors, all SFX files load
+
+## M11: Polish and ship the slice
+
+- [ ] Balance pass on health, damage, timings
+- [ ] Performance check (target 60 fps, measured)
+- [ ] Full start-to-finish smoke playthrough
+- [ ] README and Claude.md updated; known issues listed
+- [ ] (Ask first) GitHub Pages deploy

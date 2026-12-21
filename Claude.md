@@ -30,6 +30,14 @@
   \- Kill → bad ending (VR prison)  
 \- Rudolph memory items are optional collectibles that unlock short story scenes.
 
+\#\# Tech Stack (decided 2026-12-21)
+
+\- TypeScript (strict) + Vite + Three.js. Cel shading via toon materials and an outline pass.  
+\- Simulation is 2D on the ground plane; Three.js only renders it. Game logic must stay testable without a browser.  
+\- Tests: Vitest for logic, \`npm run smoke\` (playwright-core + installed Chrome) for boot, input and screenshots.  
+\- Art: free CC0 / CC-BY packs only. CC-BY attributions go in Credits.txt. Missing art is logged in ART\_NEEDED.md.  
+\- Progress is tracked in MILESTONES.md. Each verified milestone is committed and pushed to main.
+
 \#\# Working Process
 
 1\. Prefer small, working increments.  
