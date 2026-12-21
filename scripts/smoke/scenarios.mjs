@@ -3,6 +3,7 @@
 
 import { bossRespawn, bossRun } from './bossRun.mjs';
 import { levelRespawn, levelRun } from './levelRun.mjs';
+import { menusGamepad, menusKeyboard, menusMouse } from './menuRun.mjs';
 
 export const scenarios = [
   {
@@ -17,10 +18,22 @@ export const scenarios = [
     },
   },
   {
+    // The game boots into the title screen.
     name: 'boot',
+    async run({ page, assert, shot }) {
+      const state = await page.evaluate(() => ({ mode: window.__game.mode, menu: window.__game.menu() }));
+      assert(state.mode === 'title' && state.menu?.id === 'title', `the title screen should open: ${JSON.stringify(state)}`);
+      const stats = await shot('boot');
+      assert(stats.distinctColors > 200, `title frame looks blank (${stats.distinctColors} distinct colors)`);
+    },
+  },
+  {
+    // The test yard renders and its loop runs.
+    name: 'yard',
+    query: '?sandbox=dummies',
     async run({ page, assert, waitSteps, shot }) {
       await waitSteps(60);
-      const stats = await shot('boot');
+      const stats = await shot('yard');
       // Flat toon ground legitimately covers most of the frame; a blank or failed render covers all of it.
       assert(stats.distinctColors > 200, `frame looks blank (${stats.distinctColors} distinct colors)`);
       assert(stats.dominantFraction < 0.97, `one color fills ${(stats.dominantFraction * 100).toFixed(1)}% of the frame`);
@@ -31,6 +44,7 @@ export const scenarios = [
   {
     // Test arena (src/world/testArena.ts): spawn at the origin, wall face at x = 8, Santa radius 0.45.
     name: 'movement',
+    query: '?sandbox=dummies',
     async run({ page, assert, waitSteps, shot }) {
       const santa = () => page.evaluate(() => window.__game.santa());
 
@@ -64,6 +78,7 @@ export const scenarios = [
   {
     // Training dummies (src/world/testArena.ts): A (2, 5), B (-8, 2), C (4, -8). 60 HP each.
     name: 'combat',
+    query: '?sandbox=dummies',
     async run({ page, assert, waitSteps, shot }) {
       const enemies = () => page.evaluate(() => window.__game.enemies());
       const counts = () => page.evaluate(() => window.__game.eventCounts());
@@ -350,6 +365,9 @@ export const scenarios = [
   levelRun,
   bossRespawn,
   bossRun,
+  menusKeyboard,
+  menusMouse,
+  menusGamepad,
 ];
 
 function nearest(enemies, santa) {

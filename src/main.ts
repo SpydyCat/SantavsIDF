@@ -1,9 +1,6 @@
-import { startBoss } from './app/bossScreen';
 import { createEngine } from './app/Engine';
-import { startLevel } from './app/levelScreen';
+import { GameFlow } from './app/flow';
 import { ALL_MODEL_KEYS } from './assets/manifest';
-import { IRON_DOME } from './content/bosses/ironDome';
-import { EMP_LEVEL } from './content/levels/emp';
 import { ARENA_VARIANTS, type ArenaVariant, startArena } from './sandbox/arena';
 import { startGallery } from './sandbox/gallery';
 import { LoadingScreen } from './ui/LoadingScreen';
@@ -23,12 +20,15 @@ async function boot(): Promise<void> {
   }
   loading.dispose();
 
+  // Query strings jump straight to a stage or a sandbox, for development and the smoke tests.
   const params = new URLSearchParams(window.location.search);
   const sandbox = params.get('sandbox');
-  if (params.get('level') === 'emp') startLevel(engine, EMP_LEVEL);
-  else if (params.get('boss') === 'iron-dome') startBoss(engine, IRON_DOME);
+  const flow = new GameFlow(engine);
+  if (params.get('level') === 'emp') flow.startRun('emp');
+  else if (params.get('boss') === 'iron-dome') flow.startRun('ironDome');
   else if (sandbox === 'gallery') startGallery(engine);
-  else startArena(engine, isArenaVariant(sandbox) ? sandbox : 'dummies');
+  else if (isArenaVariant(sandbox)) startArena(engine, sandbox);
+  else flow.title();
 }
 
 function isArenaVariant(name: string | null): name is ArenaVariant {

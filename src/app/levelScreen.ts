@@ -1,4 +1,3 @@
-import { Music } from '../audio/Music';
 import type { LevelDebugHook } from '../debug';
 import type { LevelDefinition } from '../game/level';
 import { LevelRunner } from '../game/LevelRunner';
@@ -8,17 +7,27 @@ import { LevelHud } from '../ui/LevelHud';
 import { MemoryScene } from '../ui/MemoryScene';
 import { SignLabels } from '../ui/SignLabels';
 import type { Engine } from './Engine';
+import { MissionMenus, type StageExits, missionSource } from './missionMenus';
 import { pathQuery } from './pathQuery';
 import { runPlay } from './playLoop';
 
-/** Plays one level: the shared play loop plus the level's objective HUD, PA, memories, signs and music. */
-export function startLevel(engine: Engine, level: LevelDefinition): void {
+/**
+ * Plays one level: the shared play loop plus the level's objective HUD, PA,
+ * memories, signs, music and menus. Returns a function that ends it.
+ */
+export function startLevel(engine: Engine, level: LevelDefinition, exits: StageExits): () => void {
   const runner = new LevelRunner(level);
-  const levelHud = new LevelHud(engine.uiRoot, level.title);
+  const menus = new MissionMenus(
+    engine,
+    runner,
+    { retry: 'Retry from checkpoint', gameOverBody: 'The last checkpoint is still standing.' },
+    exits,
+  );
+  const levelHud = new LevelHud(engine.uiRoot, level.title, { onPause: () => menus.pause() });
   const scene = new MemoryScene(engine.uiRoot);
   const signs = new SignLabels(engine.uiRoot, level.signs);
   const bells = new MemoryBells(engine.stage.scene, engine.assets, level.memories);
-  const music = new Music();
+  const { music } = engine;
   music.play(level.music);
   const announcements: string[] = [];
   const paths = pathQuery();
@@ -33,18 +42,16 @@ export function startLevel(engine: Engine, level: LevelDefinition): void {
         levelHud.showToast('CHECKPOINT');
         break;
       case 'memoryFound': {
+        engine.save.findMemory(event.id);
         const memory = level.memories.find((m) => m.id === event.id);
         if (memory) scene.show(memory);
         break;
       }
-      case 'santaDied':
-        levelHud.showCard('SANTA IS DOWN', 'Back to the last checkpoint...');
-        break;
-      case 'respawned':
-        levelHud.showCard(null);
+      case 'gameOver':
+        menus.gameOver();
         break;
       case 'levelComplete':
-        levelHud.showCard('SECTOR BLIND', completionText(runner));
+        menus.complete('SECTOR BLIND', completionText(runner), { deaths: runner.deaths });
         break;
       default:
         break;
@@ -70,8 +77,9 @@ export function startLevel(engine: Engine, level: LevelDefinition): void {
     music: () => ({ track: music.track, playing: music.playing }),
   };
 
-  runPlay(engine, runner, {
+  const stopPlay = runPlay(engine, missionSource(runner, engine), {
     debug,
+    onPause: () => menus.pause(),
     onFrame: ({ dt, events, pressedWhilePaused, project }) => {
       for (const event of events) react(event);
       if (scene.open && scene.update(dt, pressedWhilePaused)) runner.closeScene();
@@ -81,6 +89,14 @@ export function startLevel(engine: Engine, level: LevelDefinition): void {
       bells.update(runner.memoriesFound, runner.game.time);
     },
   });
+
+  return () => {
+    stopPlay();
+    levelHud.dispose();
+    scene.dispose();
+    signs.dispose();
+    bells.dispose();
+  };
 }
 
 function completionText(runner: LevelRunner): string {

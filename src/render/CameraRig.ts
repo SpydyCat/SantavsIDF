@@ -34,6 +34,7 @@ const DEFAULT_OPTIONS: CameraRigOptions = {
 export class CameraRig {
   readonly camera: PerspectiveCamera;
   private readonly options: CameraRigOptions;
+  private readonly baseView: { width: number; depth: number };
   private focus: Vec2 = { x: 0, z: 0 };
   private distance = 20;
   private readonly scratch = new Vector3();
@@ -41,6 +42,7 @@ export class CameraRig {
 
   constructor(aspect: number, options: Partial<CameraRigOptions> = {}) {
     this.options = { ...DEFAULT_OPTIONS, ...options };
+    this.baseView = { width: this.options.minViewWidth, depth: this.options.minViewDepth };
     this.camera = new PerspectiveCamera(this.options.fovDegrees, aspect, 0.5, FAR_CLIP);
     this.setAspect(aspect);
   }
@@ -66,6 +68,11 @@ export class CameraRig {
     this.options.minViewDepth = depth;
     this.distance = this.solveDistance();
     this.place();
+  }
+
+  /** Back to the view the rig was built with, after an arena widened it. */
+  resetMinimumView(): void {
+    this.setMinimumView(this.baseView.width, this.baseView.depth);
   }
 
   snapTo(goal: Vec2): void {

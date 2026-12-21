@@ -289,10 +289,10 @@ export class LevelRunner extends Mission {
     }
   }
 
-  /** Respawn lines take turns, one per death, and repeat. */
+  /** Respawn lines take turns, one per retry, and repeat. */
   private respawnLine(): void {
     const lines = this.level.announcements.filter((line) => 'moment' in line.when && line.when.moment === 'respawn');
-    const line = lines[(this.deaths - 1) % Math.max(1, lines.length)];
+    const line = lines[(this.retries - 1) % Math.max(1, lines.length)];
     if (line) this.say(line.text);
   }
 }

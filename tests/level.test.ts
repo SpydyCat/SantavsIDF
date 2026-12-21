@@ -5,7 +5,7 @@ import { TechSoldier } from '../src/entities/TechSoldier';
 import type { PlayerControls, ScreenTest } from '../src/game/Game';
 import type { LevelDefinition } from '../src/game/level';
 import { COMPLETE_DELAY, LevelRunner, MEMORY_SPIRIT } from '../src/game/LevelRunner';
-import { type PlayEvent, RESPAWN_DELAY } from '../src/game/Mission';
+import { GAME_OVER_DELAY, type PlayEvent } from '../src/game/Mission';
 import { gate, perimeter } from '../src/world/geometry';
 
 const DT = 1 / 60;
@@ -106,6 +106,14 @@ function clearEnemies(runner: LevelRunner): void {
 
 function killSanta(runner: LevelRunner): void {
   runner.game.santa.receiveHit({ kind: 'bullet', damage: 1e6, from: runner.game.santa.pos });
+}
+
+/** Santa is down: wait for the game-over menu, then pick "Retry from checkpoint". */
+function retryAfterDeath(runner: LevelRunner): PlayEvent[] {
+  const events = run(runner, Math.ceil(GAME_OVER_DELAY / DT) + 1);
+  expect(runner.gameOver).toBe(true);
+  runner.retry();
+  return [...events, ...runner.drainEvents()];
 }
 
 const texts = (events: PlayEvent[]) => events.flatMap((e) => (e.type === 'announcement' ? [e.text] : []));
@@ -213,7 +221,7 @@ describe('LevelRunner checkpoints and respawn', () => {
     const before = runner.game;
 
     killSanta(runner);
-    const events = run(runner, Math.ceil(RESPAWN_DELAY / DT) + 1);
+    const events = retryAfterDeath(runner);
     expect(runner.game).not.toBe(before);
     expect(runner.deaths).toBe(1);
     expect(runner.game.santa.pos).toEqual({ x: 0, z: 3 });
@@ -232,7 +240,7 @@ describe('LevelRunner checkpoints and respawn', () => {
     runner.game.hitEnemy(first!, { kind: 'present', damage: 1e6, from: first!.pos });
     run(runner, 1);
     killSanta(runner);
-    run(runner, Math.ceil(RESPAWN_DELAY / DT) + 1);
+    retryAfterDeath(runner);
     const soldiers = runner.game.enemies;
     expect(soldiers).toHaveLength(2);
     expect(soldiers.map((s) => s.pos)).toEqual([
@@ -250,7 +258,7 @@ describe('LevelRunner checkpoints and respawn', () => {
     useAt(runner, { x: 0, z: -15 });
     run(runner, 120);
     killSanta(runner);
-    run(runner, Math.ceil(RESPAWN_DELAY / DT) + 1);
+    retryAfterDeath(runner);
     expect(runner.checkpoint.id).toBe('plaza');
     expect(runner.step).toBe('plant');
     expect(runner.game.openGates.has('plaza')).toBe(true);
@@ -269,7 +277,7 @@ describe('LevelRunner checkpoints and respawn', () => {
     run(runner, Math.ceil(EMP_BOMB.chargeTime / DT));
     expect(runner.step).toBe('detonate');
     killSanta(runner);
-    run(runner, Math.ceil(RESPAWN_DELAY / DT) + 1);
+    retryAfterDeath(runner);
     expect(runner.step).toBe('detonate');
     expect(runner.empBomb?.state).toBe('armed');
   });
@@ -280,9 +288,37 @@ describe('LevelRunner checkpoints and respawn', () => {
     const lines: string[] = [];
     for (let i = 0; i < 3; i++) {
       killSanta(runner);
-      lines.push(...texts(run(runner, Math.ceil(RESPAWN_DELAY / DT) + 1)));
+      lines.push(...texts(retryAfterDeath(runner)));
     }
     expect(lines).toEqual(['Back again.', 'And again.', 'Back again.']);
+  });
+
+  it('waits on the game-over menu instead of respawning by itself', () => {
+    const runner = new LevelRunner(testLevel());
+    const before = runner.game;
+    killSanta(runner);
+    const events = run(runner, Math.ceil(GAME_OVER_DELAY / DT) + 1);
+    expect(events.filter((e) => e.type === 'gameOver')).toHaveLength(1);
+    expect(runner.gameOver).toBe(true);
+    expect(runner.paused).toBe(true);
+    const time = runner.game.time;
+    expect(run(runner, 600)).toEqual([]);
+    expect(runner.game).toBe(before);
+    expect(runner.game.time).toBe(time);
+    expect(runner.deaths).toBe(1);
+  });
+
+  it('restarts from the checkpoint when asked mid-fight, without counting a death', () => {
+    const runner = new LevelRunner(testLevel());
+    teleport(runner, { x: 0, z: 3 });
+    run(runner, 1);
+    teleport(runner, { x: 10, z: -10 });
+    runner.drainEvents();
+    runner.retry();
+    expect(runner.game.santa.pos).toEqual({ x: 0, z: 3 });
+    expect(runner.deaths).toBe(0);
+    expect(runner.retries).toBe(1);
+    expect(runner.drainEvents()).toContainEqual({ type: 'respawned' });
   });
 });
 
@@ -311,7 +347,7 @@ describe('LevelRunner memories and PA', () => {
     run(runner, 1);
     runner.closeScene();
     killSanta(runner);
-    run(runner, Math.ceil(RESPAWN_DELAY / DT) + 1);
+    retryAfterDeath(runner);
     teleport(runner, { x: -15, z: 15.5 });
     run(runner, 1);
     expect(runner.memoriesFound).toEqual(new Set(['m1']));

@@ -1,6 +1,3 @@
-/** Default music volume until the settings screen exists (M9). */
-const DEFAULT_VOLUME = 0.45;
-
 /**
  * Background music: one looping track. Browsers block audio until the player
  * has interacted with the page, so if the first attempt is refused it starts
@@ -10,7 +7,7 @@ export class Music {
   private readonly audio = new Audio();
   private waitingForInput = false;
 
-  constructor(volume = DEFAULT_VOLUME) {
+  constructor(volume: number) {
     this.audio.loop = true;
     this.audio.volume = volume;
     this.audio.preload = 'auto';
@@ -25,9 +22,20 @@ export class Music {
     return !this.audio.paused;
   }
 
-  /** `path` is relative to the site root, e.g. "Music/11 - Santa VS the IDF - EMP.mp3". */
+  /** 0 to 1. */
+  get volume(): number {
+    return this.audio.volume;
+  }
+
+  set volume(volume: number) {
+    this.audio.volume = volume;
+  }
+
+  /** `path` is relative to the site root, e.g. "Music/11 - Santa VS the IDF - EMP.mp3". A track already playing carries on. */
   play(path: string): void {
-    this.audio.src = encodeURI(path);
+    const src = new URL(encodeURI(path), document.baseURI).href;
+    if (this.audio.src === src && this.playing) return;
+    this.audio.src = src;
     this.start();
   }
 

@@ -51,7 +51,7 @@ export function startGallery(engine: Engine): void {
   rig.setMinimumView(width + 2, depth + 2);
   rig.snapTo({ x: 0, z: 0 });
 
-  const debug: BaseDebugHook = { mode: 'gallery', ready: false, frames: 0, steps: 0 };
+  const debug: BaseDebugHook = { mode: 'gallery', ready: false, frames: 0, steps: 0, menu: () => null };
   installDebugHook(debug);
 
   const projected = new Vector3();

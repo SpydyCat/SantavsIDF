@@ -35,6 +35,7 @@ export const levelRun = {
           spirit: g.spirit(),
           hook: g.hookState(),
           offscreen: g.offscreenAttacks(),
+          menu: g.menu(),
         };
       });
     const pilot = autopilot(page);
@@ -68,6 +69,8 @@ export const levelRun = {
       }
       if (!state.santa.alive) {
         await pilot.release();
+        // Bad luck despite the heals: take the game-over menu's retry.
+        if (state.menu?.id === 'gameOver' && !state.menu.locked) await page.keyboard.press('Enter');
         await waitFrames(20);
         continue;
       }
@@ -103,10 +106,24 @@ export const levelRun = {
     assert(lines.length >= 8, `expected the PA to follow the objectives, got ${lines.length} lines`);
     await waitFrames(10);
     await shot('level-complete');
+
+    // The closing card leads straight into the boss.
+    await page.waitForFunction(() => window.__game.menu()?.id === 'complete' && !window.__game.menu().locked, null, {
+      timeout: 30_000,
+      polling: 50,
+    });
+    assert((await page.evaluate(() => window.__game.menu().items[0])) === 'Continue', 'the level card should offer Continue');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.__game.mode === 'boss' && window.__game.ready, null, { timeout: 60_000, polling: 50 });
+    await waitSteps(30);
+    const boss = await page.evaluate(() => window.__game.boss());
+    assert(boss.phase === 1 && boss.batteries.length === 3, `THE IRON DOME should follow the level: ${JSON.stringify(boss)}`);
+    assert((await page.evaluate(() => window.__game.menu())) === null, 'no menu should be left over');
+    await shot('level-to-boss');
   },
 };
 
-/** M7 smoke: Santa stands in front of the breach guards without fighting back, goes down, and respawns. */
+/** M7/M9 smoke: Santa stands in front of the breach guards without fighting back, goes down, and retries from the game-over menu by keyboard. */
 export const levelRespawn = {
   name: 'level-respawn',
   query: '?level=emp',
@@ -116,9 +133,16 @@ export const levelRespawn = {
     await page.waitForFunction(() => window.__game.santa().z < 43, null, { timeout: 15_000, polling: 50 });
     await page.keyboard.up('KeyW');
     await page.waitForFunction(() => !window.__game.santa().alive, null, { timeout: 90_000, polling: 50 });
-    await waitSteps(30);
+    await page.waitForFunction(() => window.__game.menu()?.id === 'gameOver' && !window.__game.menu().locked, null, {
+      timeout: 15_000,
+      polling: 50,
+    });
+    const menu = await page.evaluate(() => window.__game.menu());
+    assert(JSON.stringify(menu.items) === JSON.stringify(['Retry from checkpoint', 'Quit to title']), `game-over items: ${menu.items}`);
+    assert((await page.evaluate(() => window.__game.level().deaths)) === 1, 'the death should be counted');
     await shot('level-down');
-    await page.waitForFunction(() => window.__game.level().deaths === 1, null, { timeout: 15_000, polling: 50 });
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.__game.santa().alive && window.__game.menu() === null, null, { timeout: 15_000, polling: 50 });
     await waitSteps(10);
 
     const after = await santa();

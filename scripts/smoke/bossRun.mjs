@@ -23,7 +23,14 @@ export const bossRun = {
     const snapshot = () =>
       page.evaluate(() => {
         const g = window.__game;
-        return { santa: g.santa(), boss: g.boss(), enemies: g.enemies(), devices: g.devices(), offscreen: g.offscreenAttacks() };
+        return {
+          santa: g.santa(),
+          boss: g.boss(),
+          enemies: g.enemies(),
+          devices: g.devices(),
+          offscreen: g.offscreenAttacks(),
+          menu: g.menu(),
+        };
       });
     const pilot = autopilot(page);
     const waitFrames = frameWaiter(page);
@@ -46,6 +53,8 @@ export const bossRun = {
       if (state.boss.complete) break;
       if (!state.santa.alive) {
         await pilot.release();
+        // Bad luck despite the heals: take the game-over menu's retry.
+        if (state.menu?.id === 'gameOver' && !state.menu.locked) await page.keyboard.press('Enter');
         await waitFrames(20);
         continue;
       }
@@ -86,10 +95,34 @@ export const bossRun = {
     assert(lines.length >= 8, `expected the dome to keep talking, got ${lines.length} lines`);
     await waitFrames(10);
     await shot('boss-complete');
+
+    // The closing card, then the end of the slice, then back to the title.
+    await page.waitForFunction(() => window.__game.menu()?.id === 'complete' && !window.__game.menu().locked, null, {
+      timeout: 30_000,
+      polling: 50,
+    });
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.__game.mode === 'sliceComplete' && window.__game.menu()?.locked === false, null, {
+      timeout: 30_000,
+      polling: 50,
+    });
+    const slice = await page.evaluate(() => window.__game.menu());
+    assert(JSON.stringify(slice.items) === JSON.stringify(['Back to title', 'Credits']), `slice-complete items: ${slice.items}`);
+    const summary = await page.locator('.menu-sliceComplete .menu-body').textContent();
+    assert(summary.includes('Spent by the Dome: $') && summary.includes('Times Santa went down'), `slice summary: ${summary}`);
+    await page.waitForTimeout(500);
+    await shot('slice-complete');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => window.__game.mode === 'title' && window.__game.menu()?.id === 'title', null, {
+      timeout: 30_000,
+      polling: 50,
+    });
+    const title = await page.evaluate(() => window.__game.menu());
+    assert(title.items[0] === 'Continue: THE IRON DOME', `the title should offer the boss again: ${title.items}`);
   },
 };
 
-/** M8 smoke: Santa stands still in front of the batteries, goes down, and the phase restarts. */
+/** M8/M9 smoke: Santa stands still in front of the batteries, goes down, and restarts the phase with the mouse. */
 export const bossRespawn = {
   name: 'boss-respawn',
   query: '?boss=iron-dome',
@@ -98,9 +131,14 @@ export const bossRespawn = {
     await page.waitForFunction(() => window.__game.santa().z < 4, null, { timeout: 15_000, polling: 50 });
     await page.keyboard.up('KeyW');
     await page.waitForFunction(() => !window.__game.santa().alive, null, { timeout: 120_000, polling: 50 });
-    await waitSteps(30);
+    await page.waitForFunction(() => window.__game.menu()?.id === 'gameOver' && !window.__game.menu().locked, null, {
+      timeout: 15_000,
+      polling: 50,
+    });
     await shot('boss-down');
-    await page.waitForFunction(() => window.__game.boss().deaths === 1, null, { timeout: 15_000, polling: 50 });
+    await page.getByRole('button', { name: 'Restart phase', exact: true }).click();
+    await page.waitForFunction(() => window.__game.santa().alive && window.__game.menu() === null, null, { timeout: 15_000, polling: 50 });
+    assert((await page.evaluate(() => window.__game.boss().deaths)) === 1, 'the death should be counted');
     await waitSteps(10);
     const santa = await page.evaluate(() => window.__game.santa());
     const boss = await page.evaluate(() => window.__game.boss());

@@ -63,6 +63,8 @@ export interface CameraFraming {
 export interface PlayHooks {
   /** Runs every rendered frame, after the world view and HUD have updated. */
   onFrame?(frame: PlayFrame): void;
+  /** The pause button was pressed during play. Without this hook it does nothing (the sandboxes). */
+  onPause?(): void;
   /** Extra fields for the window debug hook. */
   debug?: object;
   camera?: CameraFraming;
@@ -73,9 +75,10 @@ const NOTHING_PRESSED: ReadonlySet<Action> = new Set();
 /**
  * The in-game loop shared by the sandboxes and the levels: fixed-step
  * simulation, camera, world view, HUD, threat arrows, barks and the debug
- * hook that smoke tests read.
+ * hook that smoke tests read. Returns a function that stops it and removes
+ * everything it drew.
  */
-export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {}): void {
+export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {}): () => void {
   const { stage, rig, renderer, input, assets, uiRoot } = engine;
   const worldView = new WorldView(stage.scene, source.game, assets);
   const hud = new Hud(uiRoot);
@@ -100,20 +103,28 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     threatArrows: () => threats.visibleCount,
     eventCounts: () => ({ ...eventCounts }),
     empPulses: () => [...empPulses],
+    menu: () => engine.menus.state(),
     ...hooks.debug,
   };
   installDebugHook(debug);
 
   const clock = new FixedStepClock();
-  runAnimationLoop((elapsed) => {
+  const stopLoop = runAnimationLoop((elapsed) => {
     let pressedWhilePaused = NOTHING_PRESSED;
     if (source.paused) {
       pressedWhilePaused = input.sample().pressed;
     } else {
-      debug.steps += clock.advance(elapsed, (dt) => {
+      clock.advance(elapsed, (dt) => {
+        // A pause can begin partway through a frame's steps.
+        if (source.paused) return;
         const frame = input.sample();
+        if (frame.pressed.has('pause') && hooks.onPause) {
+          hooks.onPause();
+          return;
+        }
         aim = aimDirection(frame.aim, source.game.santa.pos, rig);
         source.update(dt, controlsFrom(frame, aim), screen);
+        debug.steps++;
       });
     }
 
@@ -152,6 +163,15 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     debug.frames++;
     debug.ready = true;
   });
+
+  return () => {
+    stopLoop();
+    worldView.dispose();
+    hud.dispose();
+    threats.dispose();
+    barks.dispose();
+    rig.resetMinimumView();
+  };
 }
 
 function controlsFrom(frame: InputFrame, aim: Vec2 | null): PlayerControls {
@@ -170,7 +190,7 @@ function controlsFrom(frame: InputFrame, aim: Vec2 | null): PlayerControls {
 function arenaDebug(
   current: () => Game,
   camera: Engine['rig']['camera'],
-): Omit<ArenaDebugHook, 'offscreenAttacks' | 'threatArrows' | 'eventCounts' | 'empPulses'> {
+): Omit<ArenaDebugHook, 'offscreenAttacks' | 'threatArrows' | 'eventCounts' | 'empPulses' | 'menu'> {
   return {
     mode: 'arena',
     ready: false,

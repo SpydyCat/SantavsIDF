@@ -35,6 +35,10 @@ export class BossHud {
   }
 
   /** `phase` counts from 1; past the last phase the bar goes away. `health` is 0 → 1 for the current phase. */
+  dispose(): void {
+    this.root.remove();
+  }
+
   update(phase: number, health: number, spend: number): void {
     const percent = Math.round(health * 1000) / 10;
     const key = `${phase}|${percent}|${spend}`;

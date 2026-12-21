@@ -87,6 +87,5 @@ export function ironDomeEnding(spend: number): string {
     'The sky over this part of Gaza is open tonight.',
     'Santa looks up for a long time. Out of habit, he waits for a red glow to lead the way. It does not come.',
     `Spent by the Dome on interceptors and missiles: $${spend.toLocaleString('en-US')}`,
-    'End of the vertical slice. Thank you for playing.',
   ].join('\n');
 }

@@ -329,33 +329,6 @@ body {
   text-shadow: 0 2px 3px #000;
 }
 
-.level-card {
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  background: rgba(22, 19, 26, 0.55);
-  text-align: center;
-  text-shadow: 0 2px 4px #000;
-}
-
-.level-card-title {
-  font-size: 44px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-}
-
-.level-card-body {
-  max-width: 560px;
-  font-size: 17px;
-  line-height: 1.45;
-  white-space: pre-line;
-}
-
 /* ---------- Rudolph memory scenes ---------- */
 
 .memory-scene {
@@ -493,4 +466,308 @@ body {
 
 .boss-spend {
   color: #7df9ff;
+}
+
+/* ---------- Pause button (mouse-only pausing) ---------- */
+
+.pause-button {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 38px;
+  height: 38px;
+  border: 2px solid rgba(243, 238, 230, 0.55);
+  border-radius: 50%;
+  background: rgba(22, 19, 26, 0.6);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.pause-button::before,
+.pause-button::after {
+  content: '';
+  position: absolute;
+  top: 11px;
+  width: 4px;
+  height: 12px;
+  border-radius: 1px;
+  background: #f3eee6;
+}
+
+.pause-button::before {
+  left: 12px;
+}
+
+.pause-button::after {
+  right: 12px;
+}
+
+.pause-button:hover {
+  border-color: #f1c453;
+}
+
+/* ---------- Menus and cards (src/ui/MenuStack.ts) ---------- */
+
+.menus {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.menu-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 12, 18, 0.72);
+  /* Blurs the game behind, so world labels and the HUD do not compete with the menu. */
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+  cursor: default;
+}
+
+.menu-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 320px;
+  max-width: min(640px, 90vw);
+  max-height: 90vh;
+  padding: 28px 34px;
+  text-align: center;
+}
+
+.menu-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #e05a4f;
+}
+
+.menu-heading {
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 4px #000;
+}
+
+.menu-body {
+  overflow-y: auto;
+  font-size: 17px;
+  line-height: 1.5;
+  white-space: pre-line;
+  text-shadow: 0 1px 3px #000;
+}
+
+.menu-items {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.menu-item {
+  box-sizing: border-box;
+  min-width: 260px;
+  padding: 9px 22px;
+  border: 2px solid rgba(243, 238, 230, 0.25);
+  border-radius: 999px;
+  background: rgba(22, 19, 26, 0.75);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.menu-item.focused {
+  border-color: #f1c453;
+  background: #f1c453;
+  color: #1a1418;
+}
+
+.menu-panel.locked .menu-item {
+  opacity: 0.5;
+}
+
+.menu-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 340px;
+  cursor: default;
+}
+
+.menu-slider input {
+  flex: 1;
+  accent-color: #d62828;
+  cursor: pointer;
+}
+
+.menu-slider-value {
+  min-width: 44px;
+  text-align: right;
+}
+
+/* ---------- Title and slice-complete screens ---------- */
+
+.title-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 125%, rgba(214, 40, 40, 0.38), transparent 58%),
+    linear-gradient(#090b18, #1a1730 62%, #2b1c29);
+}
+
+.snowflake {
+  position: absolute;
+  top: -10px;
+  border-radius: 50%;
+  background: #fff;
+  animation: snow-fall linear infinite;
+}
+
+@keyframes snow-fall {
+  to {
+    transform: translate(40px, 105vh);
+  }
+}
+
+.menu-title {
+  background: transparent;
+}
+
+/* Over the plain night sky a blur adds nothing, and re-blurring the falling snow every frame is costly. */
+#ui:has(.title-backdrop) .menu-panel {
+  backdrop-filter: none;
+}
+
+.menu-title .menu-heading {
+  font-size: clamp(40px, 7vw, 84px);
+  letter-spacing: 0.04em;
+  color: #f1c453;
+  text-shadow:
+    0 5px 0 #8c1c13,
+    0 10px 24px rgba(0, 0, 0, 0.6);
+}
+
+.menu-title .menu-body {
+  color: #e8e1d6;
+}
+
+/* ---------- Story cards (Act 0) ---------- */
+
+.menu-story {
+  background: #08070b;
+  backdrop-filter: none;
+}
+
+/* One width for every card, so the text does not jump sideways between them. */
+.menu-story .menu-card {
+  box-sizing: border-box;
+  width: min(640px, 90vw);
+  text-align: left;
+}
+
+.menu-story .menu-items {
+  flex-direction: row;
+  justify-content: flex-start;
+  margin-top: 18px;
+}
+
+.menu-story .menu-item {
+  min-width: 0;
+}
+
+.story-line {
+  margin-bottom: 14px;
+  font-size: 20px;
+  line-height: 1.55;
+  color: #e8e1d6;
+  opacity: 0;
+  animation: story-in 0.9s ease-out forwards;
+}
+
+.story-terminal .story-line {
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 17px;
+  color: #7dffa1;
+}
+
+.story-statement .story-lines {
+  padding-left: 16px;
+  border-left: 3px solid #9aa4b5;
+}
+
+.story-statement .story-line {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+}
+
+.story-motto .menu-card,
+.story-motto .menu-items {
+  text-align: center;
+  justify-content: center;
+}
+
+.story-motto .story-line {
+  font-size: 32px;
+  font-weight: 900;
+  color: #f1c453;
+  text-wrap: balance;
+}
+
+@keyframes story-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Controls and credits ---------- */
+
+.controls-table {
+  margin: 0 auto;
+  border-collapse: collapse;
+  font-size: 15px;
+  text-align: left;
+}
+
+.controls-table th {
+  padding: 4px 14px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #9a9298;
+}
+
+.controls-table td {
+  padding: 5px 14px;
+  border-top: 1px solid rgba(243, 238, 230, 0.12);
+}
+
+.controls-table td:first-child {
+  font-weight: 700;
+}
+
+.menu-credits .menu-body {
+  max-height: 58vh;
+  padding: 16px 8px 16px 0;
+  mask-image: linear-gradient(transparent, #000 16px, #000 calc(100% - 16px), transparent);
+}
+
+.credits-text {
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: pre-wrap;
 }

@@ -1,4 +1,3 @@
-import { Music } from '../audio/Music';
 import { ironDomeEnding } from '../content/bosses/ironDome';
 import type { BossDebugHook } from '../debug';
 import { type IronDomeDefinition, IronDomeRunner } from '../game/IronDomeRunner';
@@ -6,6 +5,7 @@ import type { PlayEvent } from '../game/Mission';
 import { BossHud } from '../ui/BossHud';
 import { LevelHud } from '../ui/LevelHud';
 import type { Engine } from './Engine';
+import { MissionMenus, type StageExits, missionSource } from './missionMenus';
 import { pathQuery } from './pathQuery';
 import { runPlay } from './playLoop';
 
@@ -15,12 +15,21 @@ const PHASE_NAMES = ['LAUNCHER BATTERIES', 'MOBILE RADAR', 'THE DOME'];
 const BOSS_VIEW = { width: 30, depth: 19 };
 const DOME_PULL = 0.3;
 
-/** Plays THE IRON DOME: the shared play loop plus the boss bar, the dome's voice and the music. */
-export function startBoss(engine: Engine, fight: IronDomeDefinition): void {
+/**
+ * Plays THE IRON DOME: the shared play loop plus the boss bar, the dome's
+ * voice, the music and the menus. Returns a function that ends it.
+ */
+export function startBoss(engine: Engine, fight: IronDomeDefinition, exits: StageExits): () => void {
   const runner = new IronDomeRunner(fight);
-  const hud = new LevelHud(engine.uiRoot, 'BOSS', { speaker: 'IRON DOME', boss: true });
+  const menus = new MissionMenus(
+    engine,
+    runner,
+    { retry: 'Restart phase', gameOverBody: 'The Dome thanks you for your contribution to its budget.' },
+    exits,
+  );
+  const hud = new LevelHud(engine.uiRoot, 'BOSS', { speaker: 'IRON DOME', boss: true, onPause: () => menus.pause() });
   const bossHud = new BossHud(engine.uiRoot, fight.title, PHASE_NAMES);
-  const music = new Music();
+  const { music } = engine;
   music.play(fight.music);
   const announcements: string[] = [];
   const paths = pathQuery();
@@ -36,14 +45,11 @@ export function startBoss(engine: Engine, fight: IronDomeDefinition): void {
         hud.interruptAnnouncements();
         if (event.phase <= PHASE_NAMES.length) hud.showToast(`PHASE ${event.phase}`);
         break;
-      case 'santaDied':
-        hud.showCard('SANTA IS DOWN', 'Back to the start of this phase...');
-        break;
-      case 'respawned':
-        hud.showCard(null);
+      case 'gameOver':
+        menus.gameOver();
         break;
       case 'levelComplete':
-        hud.showCard('THE DOME CRACKED', ironDomeEnding(runner.spend));
+        menus.complete('THE DOME CRACKED', ironDomeEnding(runner.spend), { deaths: runner.deaths, spend: runner.spend });
         break;
       default:
         break;
@@ -86,8 +92,9 @@ export function startBoss(engine: Engine, fight: IronDomeDefinition): void {
     music: () => ({ track: music.track, playing: music.playing }),
   };
 
-  runPlay(engine, runner, {
+  const stopPlay = runPlay(engine, missionSource(runner, engine), {
     debug,
+    onPause: () => menus.pause(),
     camera: { minView: BOSS_VIEW, anchor: fight.dome, pull: DOME_PULL },
     onFrame: ({ dt, events }) => {
       for (const event of events) react(event);
@@ -96,4 +103,10 @@ export function startBoss(engine: Engine, fight: IronDomeDefinition): void {
       bossHud.update(runner.phase, runner.phaseHealth, runner.spend);
     },
   });
+
+  return () => {
+    stopPlay();
+    hud.dispose();
+    bossHud.dispose();
+  };
 }

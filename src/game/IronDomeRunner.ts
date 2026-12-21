@@ -300,7 +300,7 @@ export class IronDomeRunner extends Mission {
     this.game.spirit.add(spirit);
     this.emit({ type: 'respawned' });
     const lines = this.fight.lines.respawn;
-    const line = lines[(this.deaths - 1) % Math.max(1, lines.length)];
+    const line = lines[(this.retries - 1) % Math.max(1, lines.length)];
     if (line) this.say(line);
   }
 

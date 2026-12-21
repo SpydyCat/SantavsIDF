@@ -3,6 +3,9 @@ import type { Vec2 } from './math';
 /** Discrete things the player can do. Each is reported once per press in {@link InputFrame.pressed}. */
 export type Action = 'fire' | 'hook' | 'dash' | 'special' | 'interact' | 'pause';
 
+/** Menu navigation. Reported apart from game actions, by {@link Input.sampleMenu}. */
+export type MenuAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back';
+
 export type Device = 'keyboardMouse' | 'gamepad';
 
 /** Where the player is aiming: a screen point (mouse) or a stick direction (gamepad). */
@@ -56,6 +59,23 @@ const KEY_ACTIONS: Record<string, Action> = {
   KeyP: 'pause',
 };
 
+const MENU_KEYS: Record<string, MenuAction> = {
+  ArrowUp: 'up',
+  KeyW: 'up',
+  ArrowDown: 'down',
+  KeyS: 'down',
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right',
+  Enter: 'confirm',
+  NumpadEnter: 'confirm',
+  Space: 'confirm',
+  KeyE: 'confirm',
+  Escape: 'back',
+  Backspace: 'back',
+};
+
 const MOUSE_ACTIONS: Record<number, Action> = { 0: 'fire', 2: 'hook' };
 
 /** Standard-mapping gamepad button indices. */
@@ -69,6 +89,15 @@ const PAD_ACTIONS: Record<number, Action> = {
   7: 'fire', // RT
   9: 'pause', // Start
 };
+
+/** Standard-mapping gamepad buttons in menus: d-pad, A, B and Start. */
+const PAD_MENU: Record<number, MenuAction> = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 0: 'confirm', 1: 'back', 9: 'back' };
+/** Menu presses kept while no menu samples them (a held W repeats all level long). */
+const MENU_QUEUE_LIMIT = 16;
+/** The left stick moves menu focus once it is pushed this far. */
+const MENU_STICK_THRESHOLD = 0.5;
+
+const isDirection = (action: MenuAction): boolean => action !== 'confirm' && action !== 'back';
 
 /** Scales a stick reading so the deadzone maps to 0 and full tilt to 1, keeping direction. */
 export function applyRadialDeadzone(x: number, z: number, deadzone: number): Vec2 {
@@ -102,7 +131,9 @@ export class Input {
   private readonly heldKeys = new Set<string>();
   private readonly heldMouse = new Set<number>();
   private readonly pressedSinceSample = new Set<Action>();
-  private readonly padHeldLastSample = new Set<number>();
+  private padHeldLastSample = new Set<number>();
+  private menuQueue: MenuAction[] = [];
+  private padMenuHeld = new Set<MenuAction>();
   private pointer: { ndcX: number; ndcY: number } | null = null;
   private device: Device = 'keyboardMouse';
 
@@ -148,6 +179,35 @@ export class Input {
     return frame;
   }
 
+  /** Menu presses since the last call, in order. Held arrow keys repeat; gamepad presses do not. */
+  sampleMenu(): MenuAction[] {
+    const pad = this.firstGamepad();
+    if (pad) {
+      const held = padMenuActions(pad);
+      for (const action of held) if (!this.padMenuHeld.has(action)) this.menuQueue.push(action);
+      this.padMenuHeld = held;
+    }
+    const sampled = this.menuQueue;
+    this.menuQueue = [];
+    return sampled;
+  }
+
+  /**
+   * Forgets every press not sampled yet, game and menu alike, and counts the
+   * gamepad buttons held right now as already seen. Menus call it when they
+   * open or close, so the press that changed screens does nothing on the next one.
+   */
+  flush(): void {
+    this.pressedSinceSample.clear();
+    this.menuQueue = [];
+    const pad = this.firstGamepad();
+    this.padMenuHeld = pad ? padMenuActions(pad) : new Set();
+    this.padHeldLastSample = new Set();
+    pad?.buttons.forEach((button, index) => {
+      if (button.pressed || button.value > TRIGGER_THRESHOLD) this.padHeldLastSample.add(index);
+    });
+  }
+
   private currentAim(padAim: Vec2): Aim | null {
     if (this.device === 'gamepad') {
       return Math.hypot(padAim.x, padAim.z) >= AIM_STICK_THRESHOLD ? { kind: 'stick', direction: padAim } : null;
@@ -157,12 +217,17 @@ export class Input {
 
   private onKeyDown(e: KeyboardEvent): void {
     this.device = 'keyboardMouse';
+    const menu = MENU_KEYS[e.code];
+    if (menu && (!e.repeat || isDirection(menu))) {
+      this.menuQueue.push(menu);
+      if (this.menuQueue.length > MENU_QUEUE_LIMIT) this.menuQueue.shift();
+    }
+    const action = KEY_ACTIONS[e.code];
+    // Keep Space, Enter and arrows from scrolling the page or working a focused control a second time.
+    if (action || menu || MOVE_KEYS[e.code]) e.preventDefault();
     if (e.repeat) return;
     this.heldKeys.add(e.code);
-    const action = KEY_ACTIONS[e.code];
     if (action) this.pressedSinceSample.add(action);
-    // Keep Space and arrows from scrolling or clicking focused buttons.
-    if (action || MOVE_KEYS[e.code]) e.preventDefault();
   }
 
   private onPointerMove(e: MouseEvent): void {
@@ -207,4 +272,20 @@ export class Input {
     });
     return pressed;
   }
+}
+
+/** The menu directions and buttons a gamepad is holding right now. */
+function padMenuActions(pad: Gamepad): Set<MenuAction> {
+  const held = new Set<MenuAction>();
+  pad.buttons.forEach((button, index) => {
+    const action = PAD_MENU[index];
+    if (action && button.pressed) held.add(action);
+  });
+  const x = pad.axes[0] ?? 0;
+  const y = pad.axes[1] ?? 0;
+  if (y <= -MENU_STICK_THRESHOLD) held.add('up');
+  if (y >= MENU_STICK_THRESHOLD) held.add('down');
+  if (x <= -MENU_STICK_THRESHOLD) held.add('left');
+  if (x >= MENU_STICK_THRESHOLD) held.add('right');
+  return held;
 }

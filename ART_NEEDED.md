@@ -27,6 +27,13 @@ Art the game wants but that could not be found under an acceptable license (CC0 
 | **Rudolph memory item** | The 3 memory collectibles per level | Quaternius' "Bell" (CC0) with a small glowing red sphere for the nose. | A sleigh bell on a strip of Rudolph's harness, or another keepsake that reads as his. |
 | **EMP devices** | EMP canister, jammer pylon, relay node (EMP level) | Quaternius' "Battery" with its cap recolored cyan, Quaternius' "Roof Antenna", Kenney's "Wireless Machine" (all CC0). Status lights and telegraph rings are drawn in code. | A matching set: a chunky glowing EMP canister, a jammer mast with dishes, a relay cabinet with antennas. |
 
+## Story and menus
+
+| Need | Where it's used | Current stand-in | What would be ideal |
+| ----- | ----- | ----- | ----- |
+| **Act 0 illustrations** | The crash cards before the EMP level | Text only, on black. | Three or four stills in the game's cel-shaded look: the sleigh over Gaza at night, the interceptor, the wreckage, Santa sitting with Rudolph. |
+| **Title logo** | Title screen | The game's name in heavy type, drawn in CSS. | A logo: the title lettering with a present, a candy cane or a sleigh bell worked in. |
+
 ## THE IRON DOME boss
 
 | Need | Where it's used | Current stand-in | What would be ideal |

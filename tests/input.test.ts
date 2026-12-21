@@ -128,6 +128,56 @@ describe('Input', () => {
     if (frame.aim?.kind === 'stick') expect(frame.aim.direction.z).toBeCloseTo(-1);
   });
 
+  it('queues menu presses in order, repeating held arrows but not confirm', () => {
+    const { input, keys } = setup();
+    keys.dispatchEvent(fakeEvent('keydown', { code: 'ArrowDown', repeat: false }));
+    keys.dispatchEvent(fakeEvent('keydown', { code: 'ArrowDown', repeat: true }));
+    keys.dispatchEvent(fakeEvent('keydown', { code: 'Enter', repeat: false }));
+    keys.dispatchEvent(fakeEvent('keydown', { code: 'Enter', repeat: true }));
+    keys.dispatchEvent(fakeEvent('keydown', { code: 'Escape', repeat: false }));
+    expect(input.sampleMenu()).toEqual(['down', 'down', 'confirm', 'back']);
+    expect(input.sampleMenu()).toEqual([]);
+  });
+
+  it('keeps only the latest menu presses while nothing samples them', () => {
+    const { input, keys } = setup();
+    for (let i = 0; i < 100; i++) keys.dispatchEvent(fakeEvent('keydown', { code: 'KeyW', repeat: i > 0 }));
+    keys.dispatchEvent(fakeEvent('keydown', { code: 'Escape', repeat: false }));
+    const sampled = input.sampleMenu();
+    expect(sampled.length).toBeLessThanOrEqual(16);
+    expect(sampled.at(-1)).toBe('back');
+  });
+
+  it('flush drops pending game and menu presses alike', () => {
+    const { input, keys } = setup();
+    keys.dispatchEvent(fakeEvent('keydown', { code: 'Space', repeat: false }));
+    keys.dispatchEvent(fakeEvent('keydown', { code: 'Escape', repeat: false }));
+    input.flush();
+    expect(input.sampleMenu()).toEqual([]);
+    expect(input.sample().pressed.size).toBe(0);
+  });
+
+  it('navigates menus with the d-pad and stick on the press edge, and flush swallows held buttons', () => {
+    const pads: (Gamepad | null)[] = [pad([0, -0.9, 0, 0], [0])];
+    const { input } = setup(pads);
+    input.flush();
+    expect(input.sampleMenu()).toEqual([]);
+    pads[0] = pad([0, 0, 0, 0], [13]);
+    expect(input.sampleMenu()).toEqual(['down']);
+    expect(input.sampleMenu()).toEqual([]);
+    pads[0] = pad([0, 0, 0, 0], [1]);
+    expect(input.sampleMenu()).toEqual(['back']);
+    pads[0] = pad([0, 0, 0, 0], [0, 1]);
+    expect(input.sampleMenu()).toEqual(['confirm']);
+  });
+
+  it('a flushed held button does not fire the game action either', () => {
+    const pads: (Gamepad | null)[] = [pad([0, 0, 0, 0], [0])];
+    const { input } = setup(pads);
+    input.flush();
+    expect(input.sample().pressed.has('dash')).toBe(false);
+  });
+
   it('reports gamepad buttons on the press edge only', () => {
     const pads: (Gamepad | null)[] = [pad([0, 0, 0, 0], [0])];
     const { input } = setup(pads);

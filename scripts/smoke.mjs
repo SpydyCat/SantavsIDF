@@ -10,7 +10,13 @@ import { scenarios } from './smoke/scenarios.mjs';
 
 const OUT_DIR = 'smoke-output';
 const VIEWPORT = { width: 1280, height: 720 };
-const only = process.argv[2];
+/** Scenario names to run; none runs them all. */
+const only = process.argv.slice(2);
+const unknown = only.filter((name) => !scenarios.some((s) => s.name === name));
+if (unknown.length > 0) {
+  console.error(`Unknown smoke scenario(s): ${unknown.join(', ')}`);
+  process.exit(1);
+}
 
 await mkdir(OUT_DIR, { recursive: true });
 const server = await preview({ preview: { port: 4173, strictPort: false, open: false }, logLevel: 'warn' });
@@ -26,7 +32,7 @@ const browser = await chromium.launch({
 let failures = 0;
 try {
   for (const scenario of scenarios) {
-    if (only && scenario.name !== only) continue;
+    if (only.length > 0 && !only.includes(scenario.name)) continue;
     failures += (await runScenario(scenario)) ? 0 : 1;
   }
 } finally {
@@ -74,6 +80,8 @@ async function runScenario(scenario) {
   };
 
   try {
+    // Runs in the page before the game boots (a scenario's fake gamepad).
+    if (scenario.init) await page.addInitScript(scenario.init);
     await page.goto(url + (scenario.query ?? ''));
     await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
     await scenario.run(ctx);

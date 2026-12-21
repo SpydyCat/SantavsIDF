@@ -9,12 +9,13 @@ export interface LevelHudOptions {
   speaker?: string;
   /** A boss fight: the banner sits below the boss bar. */
   boss?: boolean;
+  /** The on-screen pause button, so the mouse alone can pause. */
+  onPause?: () => void;
 }
 
 /**
  * The level's own HUD: the current objective, the base's PA announcements
- * (queued, one at a time), short toasts, and the full-screen death and
- * level-complete cards.
+ * (queued, one at a time), short toasts and a pause button.
  */
 export class LevelHud {
   private readonly root: HTMLDivElement;
@@ -22,7 +23,6 @@ export class LevelHud {
   private readonly pa: HTMLDivElement;
   private readonly paText: HTMLSpanElement;
   private readonly toast: HTMLDivElement;
-  private readonly card: HTMLDivElement;
   private readonly paQueue: string[] = [];
   /** Seconds the current PA line has been up. */
   private paAge = 0;
@@ -46,10 +46,20 @@ export class LevelHud {
 
     this.toast = div('level-toast');
     this.toast.hidden = true;
-    this.card = div('level-card');
-    this.card.hidden = true;
-    this.root.append(panel, this.pa, this.toast, this.card);
+    this.root.append(panel, this.pa, this.toast);
+    const onPause = options.onPause;
+    if (onPause) {
+      const pause = div('pause-button');
+      pause.setAttribute('role', 'button');
+      pause.title = 'Pause (Esc)';
+      pause.addEventListener('click', () => onPause());
+      this.root.append(pause);
+    }
     parent.append(this.root);
+  }
+
+  dispose(): void {
+    this.root.remove();
   }
 
   /** The PA line on screen, or null (for tests). */
@@ -76,18 +86,6 @@ export class LevelHud {
     this.toast.textContent = text;
     this.toast.hidden = false;
     this.toastLeft = TOAST_TIME;
-  }
-
-  /** A full-screen card (death, level complete); null hides it. */
-  showCard(title: string | null, body = ''): void {
-    this.card.hidden = title === null;
-    if (title === null) return;
-    this.card.replaceChildren();
-    const heading = div('level-card-title');
-    heading.textContent = title;
-    const text = div('level-card-body');
-    text.textContent = body;
-    this.card.append(heading, text);
   }
 
   update(dt: number): void {

@@ -154,16 +154,47 @@ The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Gam
 
 ## M9: Game flow and UI
 
-- [ ] State flow: Title (Main Menu track) → Act 0 intro → EMP level → THE IRON DOME → slice-complete screen
-- [ ] Pause menu, game over with retry from checkpoint
-- [ ] Settings (music and SFX volume, screen shake) and a controls screen
-- [ ] Credits screen (reads `Credits.txt`)
-- [ ] Save settings and progress to `localStorage`
-- [ ] Smoke: navigate every menu with keyboard only and with mouse only
+**How:**
+
+- One menu system for every screen. `src/ui/MenuStack.ts` keeps a stack of panels: title, story cards, pause, game over, level complete, settings, controls, credits.
+  - Keyboard (arrows or WASD, Enter / Space / E, Esc), gamepad (d-pad or stick, A, B / Start) and mouse (hover and click) all move the same focus.
+  - Opening or closing a panel flushes pending input, so the Esc or Space that closed a menu cannot leak into the game.
+  - Panels that appear mid-combat ignore input for a moment.
+- Screens get lifetimes. `runPlay` and every screen return a `stop()` that ends their loop and removes their views, HUD and DOM.
+- `src/app/flow.ts` moves between screens: Title → Act 0 → EMP → THE IRON DOME → slice complete → Title.
+  - The dev query strings (`?level=emp`, `?boss=iron-dome`, the sandboxes) still jump straight in.
+  - The test yard moves to `?sandbox=dummies`.
+- Act 0 is a short run of story cards: the crash, Rudolph, the official statement, the motto. It is text only and plays with no music. Art for it is listed in ART_NEEDED.
+- Death no longer respawns on its own. After a short beat the mission waits on a game-over menu: retry from the checkpoint (restart the phase, in the boss), or quit to the title. The pause menu offers the same retry.
+- A pause button in the HUD lets the mouse alone pause.
+- Settings: music volume for now. SFX volume and screen shake move to M10, with the sounds and the shake they control.
+- `src/app/save.ts` keeps the settings and progress in `localStorage`: the furthest stage, the Rudolph memories found, and whether the slice is complete. The data is parsed defensively and Vitest covers it.
+- The credits screen imports `Credits.txt` at build time.
+
+- [x] State flow: Title (Main Menu track) → Act 0 intro → EMP level → THE IRON DOME → slice-complete screen
+- [x] Pause menu, game over with retry from checkpoint
+- [x] Settings (music volume) and a controls screen
+- [x] Credits screen (reads `Credits.txt`)
+- [x] Save settings and progress to `localStorage`
+- [x] Smoke: navigate every menu with keyboard only and with mouse only
+
+**Built:** the game now opens on the title screen.
+- **Flow:** `src/app/flow.ts` runs Title → Act 0 (`src/content/story/act0.ts`, seven cards played in silence) → EMP → THE IRON DOME → the end-of-slice screen (memories found, times down, the Dome's spend) → Title. Every screen returns a `stop()`, and the flow stops one screen before starting the next.
+- **Menus:** `src/ui/MenuStack.ts` draws every menu and card. A slider adjusts with left / right or a click. Long text (the credits) scrolls with up / down or the wheel. A panel opening or closing flushes input, so the Esc that closes the pause menu cannot reopen it and the Space that picks Resume cannot dash.
+- **Death:** a death no longer respawns on its own. After 1.6 s the mission pauses on SANTA IS DOWN with Retry from checkpoint (Restart phase in the boss) or Quit to title. The pause menu has the same retry until the mission is won.
+- **Counters:** `Mission` counts deaths when they happen and retries separately, so the PA's respawn lines rotate per retry.
+- **Save:** `src/app/save.ts` keeps the music volume, the furthest stage (the title offers "Continue: ..."), the memories found and whether the slice is complete. Unreadable or refused storage falls back to defaults.
+- **Tests:** `tests/save.test.ts`, menu input in `tests/input.test.ts`, and game over and retry in the level and boss tests.
+- **Smoke:**
+  - `boot` checks the title. The test yard runs as `yard` at `?sandbox=dummies`.
+  - `menus-keyboard`, `menus-mouse` and `menus-gamepad` drive the menus with one kind of input each. The gamepad is a fake installed before boot. Together they cover the title, settings, controls, credits, Act 0, pause and its sub-menus, quitting to the title, and the save surviving a reload.
+  - `level` continues from its closing card into the boss. `boss` continues through the slice-complete screen back to the title.
+  - `level-respawn` retries with the keyboard and `boss-respawn` with the mouse.
 
 ## M10: Audio and juice
 
 - [ ] SFX for every action and hit
+- [ ] SFX volume and screen-shake settings (moved from M9)
 - [ ] Rudolph motif (bell, then silence) for memory scenes
 - [ ] Screen shake, hit-stop, particles
 - [ ] Smoke: no audio errors, all SFX files load

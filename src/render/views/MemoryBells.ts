@@ -29,6 +29,11 @@ export class MemoryBells {
     scene.add(this.root);
   }
 
+  dispose(): void {
+    this.root.removeFromParent();
+    this.noseMaterial.dispose();
+  }
+
   update(found: ReadonlySet<string>, time: number): void {
     for (const [id, bell] of this.bells) {
       bell.visible = !found.has(id);

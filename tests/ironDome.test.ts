@@ -10,7 +10,7 @@ import { RADAR_TRUCK, RadarTruck } from '../src/entities/RadarTruck';
 import type { GameEvent } from '../src/game/events';
 import { Game, type PlayerControls, type ScreenTest } from '../src/game/Game';
 import { ABSORB_SPIRIT, CRACK_DELAY, IronDomeRunner, LAUNCH_COST, PHASE_BEAT } from '../src/game/IronDomeRunner';
-import { type PlayEvent, RESPAWN_DELAY } from '../src/game/Mission';
+import { GAME_OVER_DELAY, type PlayEvent } from '../src/game/Mission';
 import { perimeter, wall } from '../src/world/geometry';
 
 const DT = 1 / 60;
@@ -296,6 +296,13 @@ describe('IronDomeRunner', () => {
     return events;
   }
   const texts = (events: PlayEvent[]) => events.flatMap((e) => (e.type === 'announcement' ? [e.text] : []));
+  /** Santa is down: wait for the game-over menu, then pick "Restart phase". */
+  function retryAfterDeath(runner: IronDomeRunner): PlayEvent[] {
+    const events = run(runner, Math.ceil(GAME_OVER_DELAY / DT) + 2);
+    expect(runner.gameOver).toBe(true);
+    runner.retry();
+    return [...events, ...runner.drainEvents()];
+  }
   // A couple of steps' slack: the phase falls on the step after the kill.
   const beat = Math.ceil(PHASE_BEAT / DT) + 3;
 
@@ -374,7 +381,7 @@ describe('IronDomeRunner', () => {
     toPhase(runner, 2);
     runner.truck!.health.damage(200);
     runner.game.santa.health.damage(1000);
-    run(runner, Math.ceil(RESPAWN_DELAY / DT) + 2);
+    retryAfterDeath(runner);
     expect(runner.deaths).toBe(1);
     expect(runner.phase).toBe(2);
     expect(runner.truck?.health.current).toBe(RADAR_TRUCK.health);
@@ -387,7 +394,7 @@ describe('IronDomeRunner', () => {
     toPhase(runner, 3);
     runner.core.absorb();
     runner.game.santa.health.damage(1000);
-    run(runner, Math.ceil(RESPAWN_DELAY / DT) + 2);
+    retryAfterDeath(runner);
     expect(runner.core.state).toBe('active');
     expect(runner.core.overload).toBe(0);
     expect(runner.game.barriers).toEqual([runner.core.shell]);
@@ -407,11 +414,23 @@ describe('IronDomeRunner', () => {
     const lines: string[] = texts(run(runner, 1));
     for (let i = 0; i < 4; i++) {
       runner.game.santa.health.damage(1000);
-      lines.push(...texts(run(runner, Math.ceil(RESPAWN_DELAY / DT) + 2)));
+      lines.push(...texts(retryAfterDeath(runner)));
     }
     const respawns = IRON_DOME.lines.respawn;
     expect(lines.filter((l) => IRON_DOME.lines.start.includes(l))).toHaveLength(IRON_DOME.lines.start.length);
     expect(lines.filter((l) => respawns.includes(l))).toEqual([...respawns, respawns[0]]);
+  });
+
+  it('cannot be retried once the dome has cracked', () => {
+    const runner = new IronDomeRunner(IRON_DOME);
+    toPhase(runner, 3);
+    for (let i = 0; i < 60; i++) runner.core.absorb();
+    run(runner, 1);
+    expect(runner.canRetry).toBe(false);
+    const game = runner.game;
+    runner.retry();
+    expect(runner.game).toBe(game);
+    expect(runner.retries).toBe(0);
   });
 });
 

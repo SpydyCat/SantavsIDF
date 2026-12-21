@@ -1,3 +1,5 @@
+import type { MenuState } from './ui/MenuStack';
+
 /**
  * A window-level hook the smoke tests use to read game state. It exists in
  * every build. Apart from `fillSpirit` and `heal` (testing cheats in a
@@ -12,6 +14,18 @@ export interface BaseDebugHook {
   frames: number;
   /** Simulation steps so far. */
   steps: number;
+  /** The menu panel on top (title, pause, game over, ...), or null when none is open. */
+  menu(): MenuState | null;
+}
+
+/** The title and slice-complete screens. */
+export interface TitleDebugHook extends BaseDebugHook {
+  music(): { track: string; playing: boolean; volume: number };
+}
+
+/** The Act 0 story cards. */
+export interface StoryDebugHook extends TitleDebugHook {
+  story(): { beat: number; total: number };
 }
 
 export interface ArenaDebugHook extends BaseDebugHook {
@@ -132,7 +146,7 @@ export interface BossDebugHook extends ArenaDebugHook {
 
 declare global {
   interface Window {
-    __game?: BaseDebugHook & Partial<LevelDebugHook & BossDebugHook>;
+    __game?: BaseDebugHook & Partial<LevelDebugHook & BossDebugHook & StoryDebugHook>;
   }
 }
 

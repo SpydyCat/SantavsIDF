@@ -27,6 +27,10 @@ export class SignLabels {
     parent.append(this.root);
   }
 
+  dispose(): void {
+    this.root.remove();
+  }
+
   /** How many signs are showing (for tests). */
   get visibleCount(): number {
     return this.labels.filter((l) => !l.el.hidden).length;

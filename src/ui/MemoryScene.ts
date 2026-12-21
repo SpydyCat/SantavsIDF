@@ -36,6 +36,10 @@ export class MemoryScene {
     return this.memory !== null;
   }
 
+  dispose(): void {
+    this.root.remove();
+  }
+
   show(memory: MemoryItem): void {
     this.memory = memory;
     this.title.textContent = memory.title;
