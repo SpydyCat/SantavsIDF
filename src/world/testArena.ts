@@ -1,6 +1,6 @@
 import type { Enemy } from '../entities/Enemy';
 import { TrainingDummy } from '../entities/TrainingDummy';
-import { type LevelGeometry, crate, fence, perimeter, wall } from './geometry';
+import { type LevelGeometry, crate, fence, perimeter, prop, wall } from './geometry';
 
 /** Positions of the training dummies; smoke tests aim at these. */
 export const TEST_DUMMY_SPOTS = [
@@ -29,11 +29,13 @@ export function testArena(): LevelGeometry {
       wall(8.5, 0, 1, 8),
       wall(-6, -6, 8, 1),
       crate(-4, 4),
-      crate(-2.6, 4.2, 1.2, 0x7d8a6a),
-      crate(4, -3, 1.6, 0x6b7380),
-      crate(12, 6),
-      crate(13.4, 6.4, 1.2, 0x7d8a6a),
+      crate(-2.6, 4.2, 1.2, 'crateB'),
+      crate(4, -3, 1.6, 'crateC'),
+      crate(12, 6, 1.4, 'crateB'),
+      crate(13.4, 6.4, 1.2),
       fence(-5, -11, 14, 0.2),
+      prop('containerGreen', -14, 9, 5.7, 2.56, 2.6),
+      prop('barrierSingle', 12, -6, 3, 1.05, 1.0),
     ],
   };
 }

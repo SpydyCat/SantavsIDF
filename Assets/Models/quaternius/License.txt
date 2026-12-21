@@ -1,0 +1,9 @@
+Models by Quaternius (quaternius.com), downloaded from Poly Pizza.
+License: CC0 1.0 Universal (public domain) - https://creativecommons.org/publicdomain/zero/1.0/
+
+crate-a.glb          https://poly.pizza/m/CnMGEDwg8s
+crate-b.glb          https://poly.pizza/m/NlXe0ZJGUd
+crate-c.glb          https://poly.pizza/m/3OEFd1AWfa
+metal-fence.glb      https://poly.pizza/m/qWKhREFj7H
+barrier-single.glb   https://poly.pizza/m/wCUxgt2jSP
+container-green.glb  https://poly.pizza/m/h5RUr3vlcS

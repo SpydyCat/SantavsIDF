@@ -3,13 +3,18 @@
  * every build. Apart from `fillSpirit` (a testing cheat in a single-player
  * game) it only reads state.
  */
-export interface DebugHook {
+export interface BaseDebugHook {
+  /** Which screen is running ("arena", "gallery"). */
+  mode: string;
   /** True once the first frame has rendered. */
   ready: boolean;
   /** Rendered frames so far. */
   frames: number;
   /** Simulation steps so far. */
   steps: number;
+}
+
+export interface ArenaDebugHook extends BaseDebugHook {
   santa(): {
     x: number;
     z: number;
@@ -33,10 +38,10 @@ export interface DebugHook {
 
 declare global {
   interface Window {
-    __game?: DebugHook;
+    __game?: BaseDebugHook & Partial<ArenaDebugHook>;
   }
 }
 
-export function installDebugHook(hook: DebugHook): void {
+export function installDebugHook(hook: BaseDebugHook): void {
   window.__game = hook;
 }

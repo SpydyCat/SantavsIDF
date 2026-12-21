@@ -1,3 +1,4 @@
+import type { ModelKey } from '../assets/manifest';
 import type { Vec2 } from '../core/math';
 import { type Box, boxAt } from './collision';
 
@@ -10,6 +11,8 @@ export interface Solid {
   height: number;
   color: number;
   style: SolidStyle;
+  /** Model drawn in place of a plain box, stretched to fill the box exactly (fences are tiled). */
+  model?: ModelKey;
 }
 
 export interface LevelGeometry {
@@ -25,13 +28,18 @@ export function wall(cx: number, cz: number, width: number, depth: number, heigh
   return { box: boxAt(cx, cz, width, depth), height, color, style: 'wall' };
 }
 
-export function crate(cx: number, cz: number, size = 1.4, color = 0x8a7a5c): Solid {
-  return { box: boxAt(cx, cz, size, size), height: size, color, style: 'crate' };
+export function crate(cx: number, cz: number, size = 1.4, model: ModelKey = 'crateA'): Solid {
+  return { box: boxAt(cx, cz, size, size), height: size, color: 0x8a7a5c, style: 'crate', model };
+}
+
+/** A solid prop drawn with a model, e.g. a container or a concrete barrier. */
+export function prop(model: ModelKey, cx: number, cz: number, width: number, depth: number, height: number): Solid {
+  return { box: boxAt(cx, cz, width, depth), height, color: 0x8c8a86, style: 'crate', model };
 }
 
 /** A chain-link fence: blocks walking, not shots or sight. */
 export function fence(cx: number, cz: number, width: number, depth: number): Solid {
-  return { box: boxAt(cx, cz, width, depth, false), height: 2.2, color: 0xa7b0b8, style: 'fence' };
+  return { box: boxAt(cx, cz, width, depth, false), height: 2.2, color: 0xa7b0b8, style: 'fence', model: 'metalFence' };
 }
 
 /** Four walls enclosing a width × depth room centered on the origin. */

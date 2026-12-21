@@ -76,15 +76,15 @@ The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Gam
 
 ## M4: Assets and art pass
 
-**How:** stage the downloaded CC0/CC-BY packs, copy only the files used into `Assets/Models` and `Assets/Sfx`, and list them in `src/assets/manifest.ts`. A loader wraps `GLTFLoader`, clones skinned models with `SkeletonUtils`, converts materials to toon materials, and drives animation clips. A preload screen shows progress.
+**How:** stage the downloaded CC0/CC-BY packs, copy only the models used into `Assets/Models`, and list them in `src/assets/manifest.ts`. Each later milestone adds the models it uses (enemies in M5, level props in M7, boss parts in M8); sound effects are added in M10 when they are wired up. M4 was done before M5 because the assets arrived while M5 was starting. A loader wraps `GLTFLoader`, clones skinned models with `SkeletonUtils`, converts materials to toon materials, and drives animation clips. A preload screen shows progress.
 
-- [ ] Asset staging and selection (CC0 / CC-BY only, licenses verified from the pack files)
-- [ ] Manifest, loader, toon conversion, animation helper
-- [ ] Preload screen
-- [ ] Swap primitive stand-ins for models where art exists
-- [ ] CC-BY attributions added to `Credits.txt`
-- [ ] Gaps logged in `ART_NEEDED.md`
-- [ ] Smoke: every manifest asset loads with no errors, and the screenshot shows real art
+- [x] Asset staging and selection (CC0 / CC-BY only, licenses verified from the pack files)
+- [x] Manifest, loader, toon conversion, animation helper
+- [x] Preload screen
+- [x] Swap primitive stand-ins for models where art exists
+- [x] CC-BY attributions added to `Credits.txt`
+- [x] Gaps logged in `ART_NEEDED.md`
+- [x] Smoke: every manifest asset loads with no errors, and the screenshot shows real art
 
 ## M5: Enemies and AI
 

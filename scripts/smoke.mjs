@@ -74,7 +74,7 @@ async function runScenario(scenario) {
   };
 
   try {
-    await page.goto(url);
+    await page.goto(url + (scenario.query ?? ''));
     await page.waitForFunction(() => window.__game?.ready === true, null, { timeout: 60_000 });
     await scenario.run(ctx);
     if (problems.length > 0) throw new Error(problems.join('\n  '));

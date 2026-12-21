@@ -1,4 +1,5 @@
-import { CanvasTexture, CylinderGeometry, Group, Mesh, RepeatWrapping, TorusGeometry } from 'three';
+import { CanvasTexture, CylinderGeometry, Group, Mesh, type Object3D, RepeatWrapping } from 'three';
+import type { AssetLibrary } from '../../assets/AssetLibrary';
 import { angleOf, distance, sub } from '../../core/math';
 import type { CandyCaneHook } from '../../entities/CandyCaneHook';
 import type { Santa } from '../../entities/Santa';
@@ -24,22 +25,28 @@ function stripeTexture(): CanvasTexture {
   return texture;
 }
 
-/** The candy-cane hook: a striped line from Santa's hand to a crook at the tip. */
+/** The candy-cane hook: a striped line from Santa's hand to a candy cane at the tip. */
 export class HookView {
   readonly root = new Group();
   private readonly shaft: Mesh;
-  private readonly crook: Mesh;
+  private readonly tip = new Group();
   private readonly texture = stripeTexture();
 
-  constructor() {
+  constructor(assets: AssetLibrary) {
     const material = toonMaterial(0xffffff, { map: this.texture });
     // Unit-length shaft along +Z so it can be scaled to any length.
     const shaftGeometry = new CylinderGeometry(0.06, 0.06, 1, 8, 1, true);
     shaftGeometry.rotateX(Math.PI / 2);
     shaftGeometry.translate(0, 0, 0.5);
     this.shaft = new Mesh(shaftGeometry, material);
-    this.crook = new Mesh(new TorusGeometry(0.2, 0.06, 8, 16, Math.PI), material);
-    this.root.add(this.shaft, this.crook);
+    // The cane lies along the line of flight (its +Y turned to +Z) with the crook end on the hook point.
+    const caneScale = 1.3;
+    const cane: Object3D = assets.instance('candyCane');
+    cane.scale.setScalar(caneScale);
+    cane.rotation.x = Math.PI / 2;
+    cane.position.z = -assets.size('candyCane').y * caneScale;
+    this.tip.add(cane);
+    this.root.add(this.shaft, this.tip);
     this.root.visible = false;
   }
 
@@ -52,7 +59,7 @@ export class HookView {
     this.shaft.rotation.set(0, heading, 0);
     this.shaft.scale.set(1, 1, length);
     this.texture.repeat.set(1, length / STRIPE_LENGTH);
-    this.crook.position.set(hook.tip.x, SHOT_HEIGHT + 0.2, hook.tip.z);
-    this.crook.rotation.set(0, heading + Math.PI / 2, 0);
+    this.tip.position.set(hook.tip.x, SHOT_HEIGHT, hook.tip.z);
+    this.tip.rotation.set(0, heading, 0);
   }
 }

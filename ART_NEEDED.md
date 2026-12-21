@@ -1,0 +1,42 @@
+# Art Needed
+
+Art the game wants but that could not be found under an acceptable license (CC0 or CC-BY), or that only has a stand-in for now. Anything added must be CC0 or CC-BY; CC-BY attributions go in `Credits.txt`.
+
+**Format notes for anything new:** `.glb` (binary glTF) with embedded textures or flat colors, low-poly and chunky to match the Kenney / Quaternius / J-Toastie look. The game applies its own toon shading and outlines. Characters should face +Z and stand on the origin; the loader rescales them. Sounds in `.ogg` or `.mp3`.
+
+## Characters
+
+| Need | Where it's used | Current stand-in | What would be ideal |
+| ----- | ----- | ----- | ----- |
+| **Santa with combat clips** | Santa, the whole game | "Santa Claus" by J-Toastie (CC-BY). It only has Idle, Walk, Sprint, Jump and Grounded clips, so throwing, getting hit and dying are faked in code. | Same Santa (or a matching one) with throw/shoot, hit-react and death clips. |
+| **Rudolph** | Act 0 crash, Rudolph memory scenes, endings | Not in the game yet. Kenney Holiday Kit has a toy-style static reindeer (CC0) that could stand in. | A reindeer with a red nose, ideally with idle/walk clips, in a style that matches Santa. |
+
+## Props
+
+| Need | Where it's used | Current stand-in | What would be ideal |
+| ----- | ----- | ----- | ----- |
+| **Present launcher** (Santa's primary weapon) | Santa's hands | None. Santa holds and throws presents from his hand. | A festive launcher held in the right hand. |
+| **Candy-cane grappling hook** | Santa's secondary weapon | A striped line drawn in code with Kenney's candy cane (CC0) at the tip. | A cane hook with a rope or ribbon. |
+| **Santa's sleigh**, intact and wrecked | Act 0 crash site, hub, ending liftoff | None. Only small toboggan sleds exist under CC0. | A full-size sleigh with a wrecked variant. |
+| **Riot shield without real-world markings** | Shielded Operator enemy (M5) | CreativeTrio's CC0 riot shield, with its "POLICE" texture to be replaced by a flat color. | A plain riot or energy shield. |
+| **Server racks** | EMP level interiors | Kenney and Quaternius computers (CC0). | Low-poly server racks with blinking lights and no brand logos. |
+
+## THE IRON DOME boss
+
+| Need | Planned stand-in (M8) |
+| ----- | ----- |
+| Interceptor launcher battery | "Missile Turret" by Zsky (CC-BY) |
+| Interceptor missile | "Missile" by Jarlan Perez (CC-BY) |
+| Mobile radar vehicle | "M939 Truck" by J-Toastie (CC-BY) with Quaternius' roof radar (CC0) on top |
+| The dome itself | Quaternius' geodesic dome (CC0), plus a shield effect drawn in code |
+
+A purpose-built, stylized boss set would be better than these stand-ins.
+
+## Sound
+
+| Need | Where it's used | Notes |
+| ----- | ----- | ----- |
+| **Sleigh bells / jingle bells** | Sleigh-bell dash, Rudolph motif, UI | Nothing found under CC0 or CC-BY. |
+| **Santa voice lines** ("Ho ho ho", hurt, death) | Santa | Only generic male grunts exist (qubodup, CC0). |
+| **Kenney "Impact Sounds"** | Hits and impacts | CC0, but kenney.nl refused scripted downloads. Download by hand: https://kenney.nl/assets/impact-sounds |
+| **Kenney "Space Kit"** (newer GLB version) | Radar, antennas, sci-fi props | CC0, same download problem. Download by hand: https://kenney.nl/assets/space-kit |

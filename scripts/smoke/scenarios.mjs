@@ -3,6 +3,17 @@
 
 export const scenarios = [
   {
+    // Asset check: every manifest model loads (no 404s, no loader errors) and renders.
+    name: 'gallery',
+    query: '?sandbox=gallery',
+    async run({ page, assert, waitSteps, shot }) {
+      await waitSteps(10);
+      assert((await page.evaluate(() => window.__game.mode)) === 'gallery', 'gallery sandbox should be running');
+      const stats = await shot('gallery');
+      assert(stats.distinctColors > 500, `gallery frame looks empty (${stats.distinctColors} colors)`);
+    },
+  },
+  {
     name: 'boot',
     async run({ page, assert, waitSteps, shot }) {
       await waitSteps(60);
