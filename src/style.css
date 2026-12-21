@@ -188,3 +188,52 @@ body {
   border-radius: 3px;
   white-space: nowrap;
 }
+
+/* ---------- Off-screen threat arrows ---------- */
+
+.threats,
+.barks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* A triangle pointing right; rotated toward the threat around its own center. */
+.threat {
+  position: absolute;
+  left: -12px;
+  top: -10px;
+  width: 0;
+  height: 0;
+  border-top: 10px solid transparent;
+  border-bottom: 10px solid transparent;
+  border-left: 24px solid #ffb347;
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #000);
+  transform-origin: 12px 10px;
+}
+
+.threat-blast {
+  border-left-color: #ff3b30;
+  animation: hud-pulse 0.25s ease-in-out infinite alternate;
+}
+
+/* ---------- Enemy barks ---------- */
+
+.bark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 230px;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  color: #1a1218;
+  background: #f3eee6;
+  border: 2px solid #1a1218;
+  border-radius: 9px;
+  box-shadow: 0 2px 0 #1a1218;
+  white-space: normal;
+  width: max-content;
+}

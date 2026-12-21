@@ -79,7 +79,8 @@ export class AssetLibrary {
 
 function normalize(scene: Group, clips: AnimationClip[], spec: ModelSpec): LoadedModel {
   toonify(scene);
-  scene.rotation.y = spec.yaw ?? 0;
+  // Euler order YXZ applies the pitch first, then the yaw.
+  scene.rotation.set(spec.pitch ?? 0, spec.yaw ?? 0, 0, 'YXZ');
   scene.updateMatrixWorld(true);
 
   const box = new Box3().setFromObject(scene);

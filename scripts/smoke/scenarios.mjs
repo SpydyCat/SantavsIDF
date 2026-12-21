@@ -117,4 +117,89 @@ export const scenarios = [
       await shot('combat-silent-night');
     },
   },
+  {
+    // M5: the EMP squad (two Tech Soldiers, a Shield Operator, a Drone) attacks, then Santa clears it.
+    name: 'encounter',
+    query: '?sandbox=encounter',
+    async run({ page, assert, waitSteps, shot }) {
+      const game = () => page.evaluate(() => ({
+        santa: window.__game.santa(),
+        enemies: window.__game.enemies(),
+        spirit: window.__game.spirit(),
+        hook: window.__game.hookState(),
+        counts: window.__game.eventCounts(),
+        offscreen: window.__game.offscreenAttacks(),
+      }));
+      const waitFor = (fn, what, timeout = 20_000) =>
+        page.waitForFunction(fn, null, { timeout, polling: 16 }).catch(() => {
+          throw new Error(`timed out waiting for ${what}`);
+        });
+
+      const squad = (await game()).enemies.map((e) => e.type).sort().join(',');
+      assert(squad === 'drone,shieldOperator,techSoldier,techSoldier', `unexpected squad: ${squad}`);
+
+      // Santa stands still. The squad closes in and attacks, always from on screen.
+      await waitFor(() => window.__game.enemies().some((e) => e.type === 'techSoldier' && e.state === 'windup'), 'a laser windup');
+      await shot('encounter-laser');
+      await waitFor(() => window.__game.blasts() > 0, 'a drone bomb telegraph');
+      await shot('encounter-bomb');
+      await waitFor(() => (window.__game.eventCounts().santaHit ?? 0) > 0, 'Santa to take a hit');
+      let state = await game();
+      assert((state.counts.bark ?? 0) > 0, 'enemies should bark');
+      assert(state.offscreen === 0, `${state.offscreen} enemy attack(s) started off screen`);
+
+      // Santa runs for the far corner; the slower pursuers drop out of frame and get arrows.
+      await page.evaluate(() => window.__game.heal());
+      await page.keyboard.down('KeyW');
+      await page.keyboard.down('KeyD');
+      await waitFor(() => window.__game.threatArrows() > 0, 'an off-screen threat arrow', 8_000);
+      await shot('encounter-arrows');
+      await page.keyboard.up('KeyW');
+      await page.keyboard.up('KeyD');
+
+      // Santa fights back: fire at the nearest enemy, hook the shield, keep moving.
+      await page.mouse.down();
+      const moves = ['KeyA', 'KeyS', 'KeyD', 'KeyW'];
+      let moveKey = null;
+      const deadline = Date.now() + 90_000;
+      for (let i = 0; Date.now() < deadline; i++) {
+        state = await game();
+        if (state.enemies.length === 0) break;
+        if (state.santa.hp < 50) await page.evaluate(() => window.__game.heal());
+        const target = nearest(state.enemies, state.santa);
+        const p = await page.evaluate(([x, z]) => window.__game.toScreen(x, z), [target.x, target.z]);
+        await page.mouse.move(p.x, p.y);
+        if (target.type === 'shieldOperator' && target.distance < 8.5 && state.hook === 'ready') {
+          await page.mouse.down({ button: 'right' });
+          await page.mouse.up({ button: 'right' });
+        }
+        if (state.spirit >= 100) await page.keyboard.press('KeyQ');
+        if (i % 25 === 0) {
+          if (moveKey) await page.keyboard.up(moveKey);
+          moveKey = moves[(i / 25) % moves.length];
+          await page.keyboard.down(moveKey);
+        }
+        await waitSteps(4);
+      }
+      if (moveKey) await page.keyboard.up(moveKey);
+      await page.mouse.up();
+
+      state = await game();
+      assert(state.enemies.length === 0, `squad not cleared: ${JSON.stringify(state.enemies)}`);
+      assert(state.counts.enemyKilled === 4, `expected 4 kills, got ${state.counts.enemyKilled}`);
+      assert((state.counts.shieldBroken ?? 0) === 1, 'the hook should have broken the riot shield');
+      assert(state.offscreen === 0, `${state.offscreen} enemy attack(s) started off screen`);
+      await waitSteps(90); // let the death animations finish
+      await shot('encounter-cleared');
+    },
+  },
 ];
+
+function nearest(enemies, santa) {
+  let best = null;
+  for (const e of enemies) {
+    const distance = Math.hypot(e.x - santa.x, e.z - santa.z);
+    if (!best || distance < best.distance) best = { ...e, distance };
+  }
+  return best;
+}

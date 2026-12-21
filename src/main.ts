@@ -21,7 +21,7 @@ async function boot(): Promise<void> {
 
   const sandbox = new URLSearchParams(window.location.search).get('sandbox');
   if (sandbox === 'gallery') startGallery(engine);
-  else startArena(engine);
+  else startArena(engine, sandbox === 'encounter' ? 'encounter' : 'dummies');
 }
 
 boot().catch((err: unknown) => {

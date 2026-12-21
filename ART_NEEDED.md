@@ -10,6 +10,7 @@ Art the game wants but that could not be found under an acceptable license (CC0 
 | ----- | ----- | ----- | ----- |
 | **Santa with combat clips** | Santa, the whole game | "Santa Claus" by J-Toastie (CC-BY). It only has Idle, Walk, Sprint, Jump and Grounded clips, so throwing, getting hit and dying are faked in code. | Same Santa (or a matching one) with throw/shoot, hit-react and death clips. |
 | **Rudolph** | Act 0 crash, Rudolph memory scenes, endings | Not in the game yet. Kenney Holiday Kit has a toy-style static reindeer (CC0) that could stand in. | A reindeer with a red nose, ideally with idle/walk clips, in a style that matches Santa. |
+| **More soldier variety** | Every IDF grunt (Design Doc §8: comic grunts with varied designs) | All Tech Soldiers share Quaternius' "Character Soldier" (CC0); Shield Operators use Quaternius' "SWAT" (CC0), tinted navy. | Several distinct comic-grunt designs per role, with idle/run/aim/death clips. |
 
 ## Props
 
@@ -18,7 +19,8 @@ Art the game wants but that could not be found under an acceptable license (CC0 
 | **Present launcher** (Santa's primary weapon) | Santa's hands | None. Santa holds and throws presents from his hand. | A festive launcher held in the right hand. |
 | **Candy-cane grappling hook** | Santa's secondary weapon | A striped line drawn in code with Kenney's candy cane (CC0) at the tip. | A cane hook with a rope or ribbon. |
 | **Santa's sleigh**, intact and wrecked | Act 0 crash site, hub, ending liftoff | None. Only small toboggan sleds exist under CC0. | A full-size sleigh with a wrecked variant. |
-| **Riot shield without real-world markings** | Shielded Operator enemy (M5) | CreativeTrio's CC0 riot shield, with its "POLICE" texture to be replaced by a flat color. | A plain riot or energy shield. |
+| **Riot shield without real-world markings** | Shield Operator enemy | CreativeTrio's riot shield (CC0), with its "POLICE" texture replaced by a flat see-through tint. | A plain riot or energy shield. |
+| **Drone bomb** | Small Drone's dropped bomb | A plain dark sphere drawn in code. | A small finned bomb or grenade. |
 | **Server racks** | EMP level interiors | Kenney and Quaternius computers (CC0). | Low-poly server racks with blinking lights and no brand logos. |
 
 ## THE IRON DOME boss

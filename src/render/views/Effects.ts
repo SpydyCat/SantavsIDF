@@ -5,7 +5,8 @@ import { toonMaterial } from '../toon';
 
 interface Effect {
   readonly root: Object3D;
-  readonly material: Material & { opacity: number };
+  /** Frees the effect's own materials when it ends. */
+  readonly dispose: () => void;
   age: number;
   readonly duration: number;
   /** `t` runs 0 → 1 over the effect's life. */
@@ -43,6 +44,25 @@ export class Effects {
     });
   }
 
+  /** A piece of something (a broken shield) knocked loose: it tumbles away and sinks into the ground. */
+  debris(object: Object3D, pos: Vec2, facing: number): void {
+    const away = { x: Math.sin(facing), z: Math.cos(facing) };
+    object.position.set(pos.x, 0, pos.z);
+    object.rotation.y = facing;
+    this.parent.add(object);
+    this.active.push({
+      root: object,
+      dispose: () => disposeMaterials(object),
+      age: 0,
+      duration: 1.1,
+      animate: (t) => {
+        const fly = Math.min(1, t / 0.4);
+        object.position.set(pos.x + away.x * 0.9 * fly, 0.6 * Math.sin(Math.PI * fly) - Math.max(0, t - 0.6) * 2, pos.z + away.z * 0.9 * fly);
+        object.rotation.x = (Math.PI / 2) * fly;
+      },
+    });
+  }
+
   update(dt: number): void {
     for (let i = this.active.length - 1; i >= 0; i--) {
       const effect = this.active[i]!;
@@ -51,7 +71,7 @@ export class Effects {
       effect.animate(t);
       if (t >= 1) {
         this.parent.remove(effect.root);
-        effect.material.dispose();
+        effect.dispose();
         this.active.splice(i, 1);
       }
     }
@@ -64,6 +84,14 @@ export class Effects {
     material.userData.outlineParameters = { visible: false };
     animate(0);
     this.parent.add(root);
-    this.active.push({ root, material, age: 0, duration, animate });
+    this.active.push({ root, dispose: () => material.dispose(), age: 0, duration, animate });
   }
+}
+
+/** Disposes the materials of every mesh under `object` (geometries are shared and kept). */
+function disposeMaterials(object: Object3D): void {
+  object.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.dispose();
+  });
 }

@@ -84,3 +84,17 @@ export function rotate(v: Vec2, angle: number): Vec2 {
 export function damp(sharpness: number, dt: number): number {
   return 1 - Math.exp(-sharpness * dt);
 }
+
+/** Signed smallest turn from heading `from` to heading `to`, in (-π, π]. */
+export function angleDifference(from: number, to: number): number {
+  let d = (to - from) % (Math.PI * 2);
+  if (d <= -Math.PI) d += Math.PI * 2;
+  else if (d > Math.PI) d -= Math.PI * 2;
+  return d;
+}
+
+/** Turns heading `from` toward `to` by at most `maxStep` radians. */
+export function turnToward(from: number, to: number, maxStep: number): number {
+  const d = angleDifference(from, to);
+  return Math.abs(d) <= maxStep ? to : from + Math.sign(d) * maxStep;
+}

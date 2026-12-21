@@ -90,13 +90,15 @@ The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Gam
 
 **How:** one enemy state machine (idle → alert → reposition → windup → fire → cooldown, plus stunned and dead). Line of sight uses the M2 raycast. **Fire and windup are gated by `isOnScreen`.** Ranged enemies always show a visible windup.
 
-- [ ] Tech Soldier: laser-sight windup, then a short burst
-- [ ] Shielded Operator: front shield blocks presents (hook or EMP breaks it), close-range shove
-- [ ] Small Drone: flies over cover, drops bombs with a telegraphed ground circle
-- [ ] Off-screen indicators for telegraphed sources
-- [ ] Combat barks (satire of military PR language)
-- [ ] Unit tests: no windup or fire while off-screen, shield blocking arc, state transitions
-- [ ] Smoke: a mixed encounter plays out
+**Built:** a shared `Enemy` base (sight and hearing, shouting to nearby allies, walking around walls on a flow field toward Santa, the on-screen check) with one small state machine per enemy type. Drone bombs are telegraphed blasts owned by the game, so they land even if the drone dies. Barks are rate-limited and only spoken on screen. The `encounter` smoke scenario re-checks every enemy windup and attack against the camera, independently of the AI. Try it with `?sandbox=encounter`.
+
+- [x] Tech Soldier: laser-sight windup, then a short burst
+- [x] Shielded Operator: front shield blocks presents (hook or EMP breaks it), close-range shove
+- [x] Small Drone: flies over cover, drops bombs with a telegraphed ground circle
+- [x] Off-screen indicators for telegraphed sources
+- [x] Combat barks (satire of military PR language)
+- [x] Unit tests: no windup or fire while off-screen, shield blocking arc, state transitions
+- [x] Smoke: a mixed encounter plays out
 
 ## M6: EMP mechanic
 

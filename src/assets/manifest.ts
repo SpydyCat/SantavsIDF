@@ -12,6 +12,8 @@ export interface ModelSpec {
   size: number;
   /** Radians about Y applied before measuring, so the model faces +Z. */
   yaw?: number;
+  /** Radians about X applied before `yaw`, for models authored lying down. */
+  pitch?: number;
 }
 
 export const MODELS = {
@@ -37,6 +39,14 @@ export const MODELS = {
   metalFence: { path: 'Models/quaternius/metal-fence.glb', fit: 'height', size: 2.2 },
   barrierSingle: { path: 'Models/quaternius/barrier-single.glb', fit: 'height', size: 1.0 },
   containerGreen: { path: 'Models/quaternius/container-green.glb', fit: 'height', size: 2.6 },
+  techSoldier: { path: 'Models/quaternius/character-soldier.glb', fit: 'height', size: 1.8 },
+  shieldOperator: { path: 'Models/quaternius/swat.glb', fit: 'height', size: 1.9 },
+
+  // "Police Shield" by CreativeTrio, CC0 (Poly Pizza). Its lettering is replaced with a flat tint at runtime.
+  riotShield: { path: 'Models/creativetrio/riot-shield.glb', fit: 'height', size: 1.3, pitch: Math.PI / 2 },
+
+  // "Drone" by NateGazzard, CC-BY 3.0 (Poly Pizza).
+  drone: { path: 'Models/nategazzard/drone.glb', fit: 'max', size: 1.5 },
 } as const satisfies Record<string, ModelSpec>;
 
 export type ModelKey = keyof typeof MODELS;

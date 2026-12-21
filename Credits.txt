@@ -23,7 +23,9 @@ Art Contributions: (given under CC-0 and CC-BY)
 
 CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/):
 "Santa Claus" by J-Toastie, via Poly Pizza: https://poly.pizza/m/WQP3xjYjPy
+"Drone" by NateGazzard, via Poly Pizza: https://poly.pizza/m/DNbUoMtG3H
 
 CC0 (public domain, credited with thanks):
 Kenney (www.kenney.nl): Holiday Kit, Food Kit
-Quaternius (quaternius.com), via Poly Pizza: Crate (3 models), Metal Fence, Barrier Single, Container Green
+Quaternius (quaternius.com), via Poly Pizza: Crate (3 models), Metal Fence, Barrier Single, Container Green, Character Soldier, SWAT
+CreativeTrio (creativetrio.art), via Poly Pizza: Police Shield (lettering removed)

@@ -1,0 +1,3 @@
+"Police Shield" by CreativeTrio (creativetrio.art), downloaded from Poly Pizza: https://poly.pizza/m/BnPGALOLoK
+License: CC0 1.0 Universal (public domain) - https://creativecommons.org/publicdomain/zero/1.0/
+The game replaces its lettering texture with a flat tint at runtime.

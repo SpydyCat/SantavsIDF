@@ -31,17 +31,31 @@ npm test           # unit tests
 npm run smoke      # builds, boots the game in headless Chrome, fails on console errors, saves screenshots to smoke-output/
 ```
 
+`npm run smoke -- encounter` runs a single smoke scenario by name.
+
+## Sandboxes
+
+Until the real level flow exists, the game boots into test screens chosen with a query string:
+
+- *(none)*: the test yard with training dummies, for trying the weapons
+- `?sandbox=encounter`: the test yard with the EMP level's enemy squad (Tech Soldiers, a Shield Operator, a Drone)
+- `?sandbox=gallery`: every 3D model on a grid with its size and facing (`&filter=crate` narrows it down)
+
 ## Layout
 
 ```
 Assets/        Music, models and sound effects (served as static files)
+src/app/       Engine setup (renderer, camera, input, asset library)
+src/assets/    Model manifest and loader (toon conversion, normalization)
 src/core/      Game loop, input, math helpers
-src/render/    Three.js renderer, toon shading, outlines, camera
-src/world/     Collision and level geometry
+src/render/    Three.js renderer, toon shading, outlines, camera, entity views
+src/world/     Collision, level geometry, enemy pathfinding
 src/entities/  Santa, enemies, projectiles, pickups
 src/systems/   Cross-cutting gameplay systems (EMP, combat)
-src/content/   Level and boss data
-src/ui/        HUD and menus
+src/content/   Level and boss data, enemy barks
+src/game/      The simulation that ties it all together
+src/sandbox/   Test screens (test yard, model gallery)
+src/ui/        HUD, threat arrows, bark bubbles, menus
 scripts/       Smoke-test tooling
 tests/         Unit tests
 ```

@@ -1,4 +1,4 @@
-import { type Vec2, angleOf, clampLength, fromAngle, length, scale, sub } from '../core/math';
+import { type Vec2, add, angleOf, clampLength, fromAngle, length, scale, sub } from '../core/math';
 import { type Box, moveCircle } from '../world/collision';
 import { Health } from './Health';
 import { type Hit, type HitOutcome, NO_EFFECT } from './hits';
@@ -20,6 +20,8 @@ export const SANTA_TUNING = {
   maxHealth: 100,
   /** Invulnerability after taking a hit, so one burst cannot shred Santa. */
   hurtInvulnerability: 0.6,
+  /** How long a knockback shove lasts; it fades out over this time. */
+  knockbackDuration: 0.2,
 } as const;
 
 /** What the player is asking Santa to do this step. */
@@ -48,6 +50,8 @@ export class Santa {
   private dashCooldownTimer = 0;
   private dashBufferTimer = 0;
   private dashDir: Vec2 = { x: 0, z: 1 };
+  private knockback: Vec2 = { x: 0, z: 0 };
+  private knockbackTimer = 0;
 
   constructor(spawn: Vec2) {
     this.pos = { x: spawn.x, z: spawn.z };
@@ -78,6 +82,12 @@ export class Santa {
     return { dealt, blocked: false };
   }
 
+  /** Shoves Santa with `velocity`, fading out over a moment. A dash cancels it. */
+  knockBack(velocity: Vec2): void {
+    this.knockback = { x: velocity.x, z: velocity.z };
+    this.knockbackTimer = SANTA_TUNING.knockbackDuration;
+  }
+
   update(dt: number, controls: SantaControls, solids: readonly Box[]): void {
     this.prevPos = this.pos;
     this.justDashed = false;
@@ -95,9 +105,13 @@ export class Santa {
     if (controls.dash) this.dashBufferTimer = SANTA_TUNING.dashBuffer;
     if (this.dashBufferTimer > 0 && this.dashCooldownTimer <= 0) this.startDash(controls.move);
 
+    if (this.isDashing) this.knockbackTimer = 0;
     const wanted = this.isDashing
       ? scale(this.dashDir, SANTA_TUNING.dashSpeed)
-      : this.accelerate(scale(clampLength(controls.move, 1), SANTA_TUNING.maxSpeed), dt);
+      : add(
+          this.accelerate(scale(clampLength(controls.move, 1), SANTA_TUNING.maxSpeed), dt),
+          scale(this.knockback, this.knockbackTimer / SANTA_TUNING.knockbackDuration),
+        );
 
     const before = this.pos;
     this.pos = moveCircle(before, scale(wanted, dt), this.radius, solids);
@@ -129,5 +143,6 @@ export class Santa {
     this.invulnerableTimer = Math.max(0, this.invulnerableTimer - dt);
     this.dashCooldownTimer = Math.max(0, this.dashCooldownTimer - dt);
     this.dashBufferTimer = Math.max(0, this.dashBufferTimer - dt);
+    this.knockbackTimer = Math.max(0, this.knockbackTimer - dt);
   }
 }

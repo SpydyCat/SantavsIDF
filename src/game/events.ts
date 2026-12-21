@@ -11,6 +11,10 @@ export type GameEvent =
   | { type: 'explosion'; pos: Vec2; radius: number }
   | { type: 'enemyHit'; enemyId: number; pos: Vec2; blocked: boolean }
   | { type: 'enemyKilled'; enemyId: number; enemyType: EnemyType; pos: Vec2 }
+  /** An enemy started winding up an attack, or struck (shot, bomb drop, shove). Always on screen. */
+  | { type: 'enemyAttack'; enemyId: number; enemyType: EnemyType; pos: Vec2; height: number; phase: 'windup' | 'strike' }
+  | { type: 'shieldBroken'; enemyId: number; pos: Vec2; facing: number }
+  | { type: 'bark'; enemyId: number; text: string }
   | { type: 'santaHit'; damage: number }
   | { type: 'santaDied' }
   | { type: 'pickup'; kind: PickupKind; pos: Vec2 }

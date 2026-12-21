@@ -1,7 +1,7 @@
 /**
  * A window-level hook the smoke tests use to read game state. It exists in
- * every build. Apart from `fillSpirit` (a testing cheat in a single-player
- * game) it only reads state.
+ * every build. Apart from `fillSpirit` and `heal` (testing cheats in a
+ * single-player game) it only reads state.
  */
 export interface BaseDebugHook {
   /** Which screen is running ("arena", "gallery"). */
@@ -25,8 +25,27 @@ export interface ArenaDebugHook extends BaseDebugHook {
     dashCooldown: number;
     hp: number;
   };
-  enemies(): { id: number; type: string; x: number; z: number; hp: number; stunned: boolean }[];
+  enemies(): {
+    id: number;
+    type: string;
+    x: number;
+    z: number;
+    hp: number;
+    stunned: boolean;
+    alerted: boolean;
+    /** AI state ("windup", "advance", ...); empty for enemies without one. */
+    state: string;
+  }[];
   pickups(): number;
+  /** Telegraphed blasts waiting to go off. */
+  blasts(): number;
+  /**
+   * Enemy windups and attacks that started while the enemy was off screen,
+   * checked against the camera independently of the AI. Must stay 0.
+   */
+  offscreenAttacks(): number;
+  /** Off-screen threat arrows showing right now. */
+  threatArrows(): number;
   spirit(): number;
   hookState(): string;
   /** Total events of each type since boot. */
@@ -34,6 +53,8 @@ export interface ArenaDebugHook extends BaseDebugHook {
   /** Pixel position of a world point at shot height, for aiming the mouse in tests. */
   toScreen(x: number, z: number): { x: number; y: number };
   fillSpirit(): void;
+  /** Restores Santa to full health, so a scripted fight cannot fail on bad luck. */
+  heal(): void;
 }
 
 declare global {
