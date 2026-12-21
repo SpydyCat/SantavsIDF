@@ -6,15 +6,18 @@ import type { Enemy } from '../../entities/Enemy';
 import type { Pickup } from '../../entities/Pickup';
 import type { Projectile } from '../../entities/Projectile';
 import type { Game } from '../../game/Game';
-import type { PlayEvent } from '../../game/LevelRunner';
+import type { PlayEvent } from '../../game/Mission';
 import { EMP } from '../../systems/Emp';
+import type { Interceptor } from '../../systems/interception';
 import { BlastView } from './BlastView';
+import { DomeCoreView, LauncherBatteryView, RadarTruckView } from './BossViews';
 import { type DeviceView, createDeviceView } from './DeviceViews';
 import { DroneView } from './DroneView';
 import { Effects } from './Effects';
 import { DummyView, type EnemyViewBase } from './EnemyViews';
 import { buildGeometryView } from './geometryView';
 import { HookView } from './HookView';
+import { InterceptorView } from './InterceptorView';
 import { PickupView } from './PickupView';
 import { type ProjectileView, projectileViewFactory } from './ProjectileViews';
 import { SantaView } from './SantaView';
@@ -33,6 +36,7 @@ export class WorldView {
   private readonly pickups: ViewPool<Pickup, PickupView>;
   private readonly blasts: ViewPool<Blast, BlastView>;
   private readonly devices: ViewPool<Device, DeviceView>;
+  private readonly interceptors: ViewPool<Interceptor, InterceptorView>;
   private readonly gates: Object3D[] = [];
   /** The Game drawn last frame; a level swaps in a new one when Santa respawns. */
   private game: Game;
@@ -56,6 +60,7 @@ export class WorldView {
     this.pickups = new ViewPool(this.root, () => new PickupView(assets));
     this.blasts = new ViewPool(this.root, () => new BlastView());
     this.devices = new ViewPool(this.root, (device) => createDeviceView(device, assets));
+    this.interceptors = new ViewPool(this.root, () => new InterceptorView());
     scene.add(this.root);
   }
 
@@ -71,6 +76,7 @@ export class WorldView {
     this.pickups.sync(game.pickups, (view, pickup) => view.update(pickup, time));
     this.blasts.sync(game.blasts, (view, blast) => view.update(blast, time));
     this.devices.sync(game.devices, (view, device) => view.update(device, time));
+    this.interceptors.sync(game.interceptors, (view, interceptor) => view.update(interceptor, alpha));
     for (const gate of this.gates) gate.visible = !game.openGates.has(gate.userData.gate as string);
     this.effects.update(dt);
   }
@@ -87,6 +93,7 @@ export class WorldView {
     this.pickups.clear();
     this.blasts.clear();
     this.devices.clear();
+    this.interceptors.clear();
   }
 
   private react(event: PlayEvent): void {
@@ -102,6 +109,10 @@ export class WorldView {
         break;
       case 'enemyKilled':
         this.effects.shockwave(event.pos, 1.6, 0xf4efe6, 0.35);
+        if (event.enemyType === 'launcherBattery' || event.enemyType === 'radarTruck') {
+          this.effects.explosion(event.pos, 2.6);
+          this.effects.shockwave(event.pos, 5, 0xffd166, 0.5);
+        }
         break;
       case 'silentNight':
         this.effects.shockwave(event.pos, 22, 0xa8d8ff, 0.9);
@@ -125,6 +136,23 @@ export class WorldView {
       case 'empArmed':
         this.effects.shockwave(event.pos, 2.5, 0x4cc9ff, 0.4);
         break;
+      case 'interceptorLaunched':
+        this.effects.puff(event.pos, 2.2);
+        break;
+      case 'missileLaunched':
+        this.effects.puff(event.pos, 2.2, 0.5);
+        break;
+      case 'presentIntercepted':
+        this.effects.intercept(event.pos);
+        break;
+      case 'radarLock':
+        this.effects.shockwave(event.pos, 2.4, 0xff3b30, 0.35);
+        break;
+      case 'domeCracked':
+        this.effects.explosion(event.pos, 4);
+        this.effects.shockwave(event.pos, 9, 0x7df9ff, 0.6);
+        this.effects.shockwave(event.pos, 18, 0xffffff, 1.1);
+        break;
       case 'shieldBroken':
         this.effects.debris(riotShield(this.assets).object, event.pos, event.facing);
         this.effects.shockwave(event.pos, 1.4, 0xbfe3ff, 0.3);
@@ -145,5 +173,11 @@ function createEnemyView(enemy: Enemy, assets: AssetLibrary): EnemyViewBase {
       return new DroneView(assets);
     case 'dummy':
       return new DummyView();
+    case 'launcherBattery':
+      return new LauncherBatteryView(assets);
+    case 'radarTruck':
+      return new RadarTruckView(assets);
+    case 'domeCore':
+      return new DomeCoreView(assets);
   }
 }

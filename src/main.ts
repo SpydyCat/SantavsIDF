@@ -1,6 +1,8 @@
+import { startBoss } from './app/bossScreen';
 import { createEngine } from './app/Engine';
 import { startLevel } from './app/levelScreen';
 import { ALL_MODEL_KEYS } from './assets/manifest';
+import { IRON_DOME } from './content/bosses/ironDome';
 import { EMP_LEVEL } from './content/levels/emp';
 import { ARENA_VARIANTS, type ArenaVariant, startArena } from './sandbox/arena';
 import { startGallery } from './sandbox/gallery';
@@ -24,6 +26,7 @@ async function boot(): Promise<void> {
   const params = new URLSearchParams(window.location.search);
   const sandbox = params.get('sandbox');
   if (params.get('level') === 'emp') startLevel(engine, EMP_LEVEL);
+  else if (params.get('boss') === 'iron-dome') startBoss(engine, IRON_DOME);
   else if (sandbox === 'gallery') startGallery(engine);
   else startArena(engine, isArenaVariant(sandbox) ? sandbox : 'dummies');
 }

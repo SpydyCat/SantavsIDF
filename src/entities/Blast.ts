@@ -1,7 +1,12 @@
 import type { Vec2 } from '../core/math';
 
+/** What delivers the blast, for views: a dropped bomb, a missile arcing in, or a pulse from the ground. */
+export type BlastKind = 'bomb' | 'missile' | 'pulse';
+
 /** A telegraphed area attack: a ring on the ground that detonates when its fuse runs out. */
 export interface BlastSpec {
+  /** Defaults to 'bomb'. */
+  kind?: BlastKind;
   /** Center of the ring on the ground. */
   pos: Vec2;
   /** Where the bomb was released (the view drops it from here). */

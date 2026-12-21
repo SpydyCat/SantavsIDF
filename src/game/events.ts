@@ -1,6 +1,7 @@
 import type { Vec2 } from '../core/math';
 import type { DeviceKind } from '../entities/devices';
 import type { EnemyType } from '../entities/Enemy';
+import type { Team } from '../entities/hits';
 import type { PickupKind } from '../entities/Pickup';
 
 /**
@@ -11,7 +12,7 @@ export type GameEvent =
   | { type: 'presentFired'; pos: Vec2 }
   /** A scrambled launcher's present that never made it out. */
   | { type: 'presentFizzled'; pos: Vec2 }
-  | { type: 'explosion'; pos: Vec2; radius: number }
+  | { type: 'explosion'; pos: Vec2; radius: number; team: Team }
   | { type: 'enemyHit'; enemyId: number; pos: Vec2; blocked: boolean }
   | { type: 'enemyKilled'; enemyId: number; enemyType: EnemyType; pos: Vec2 }
   /** An enemy started winding up an attack, or struck (shot, bomb drop, shove). Always on screen. */
@@ -32,4 +33,14 @@ export type GameEvent =
   /** The planted EMP device finished charging and can be detonated. */
   | { type: 'empArmed'; pos: Vec2 }
   | { type: 'empDetonated'; pos: Vec2 }
-  | { type: 'gateOpened'; gateId: string };
+  | { type: 'gateOpened'; gateId: string }
+  /** An air-defense battery launched an interceptor at one of Santa's presents. */
+  | { type: 'interceptorLaunched'; pos: Vec2 }
+  /** An interceptor caught a present in mid-air: no explosion, no damage. */
+  | { type: 'presentIntercepted'; pos: Vec2 }
+  /** A missile left its launcher for a telegraphed strike at Santa. */
+  | { type: 'missileLaunched'; pos: Vec2 }
+  /** The mobile radar locked onto Santa. */
+  | { type: 'radarLock'; enemyId: number; pos: Vec2 }
+  /** THE IRON DOME overloaded: its shell shatters. */
+  | { type: 'domeCracked'; pos: Vec2 };

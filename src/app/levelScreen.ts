@@ -1,15 +1,14 @@
 import { Music } from '../audio/Music';
-import type { Vec2 } from '../core/math';
 import type { LevelDebugHook } from '../debug';
-import type { Game } from '../game/Game';
 import type { LevelDefinition } from '../game/level';
-import { LevelRunner, type PlayEvent } from '../game/LevelRunner';
+import { LevelRunner } from '../game/LevelRunner';
+import type { PlayEvent } from '../game/Mission';
 import { MemoryBells } from '../render/views/MemoryBells';
 import { LevelHud } from '../ui/LevelHud';
 import { MemoryScene } from '../ui/MemoryScene';
 import { SignLabels } from '../ui/SignLabels';
-import { NavGrid } from '../world/NavGrid';
 import type { Engine } from './Engine';
+import { pathQuery } from './pathQuery';
 import { runPlay } from './playLoop';
 
 /** Plays one level: the shared play loop plus the level's objective HUD, PA, memories, signs and music. */
@@ -92,22 +91,4 @@ function completionText(runner: LevelRunner): string {
     `Rudolph memories found: ${found} / ${total}`,
     'Next: THE IRON DOME',
   ].join('\n');
-}
-
-/**
- * Walking directions for the scripted playthrough: a nav grid over the
- * current solids (rebuilt when a gate opens or Santa respawns), queried from
- * Santa's position. Changes nothing in the game.
- */
-function pathQuery(): (game: Game, target: Vec2) => Vec2 | null {
-  let solids: Game['solids'] | null = null;
-  let grid: NavGrid | null = null;
-  return (game, target) => {
-    if (!grid || solids !== game.solids) {
-      solids = game.solids;
-      grid = new NavGrid(game.level.width, game.level.depth, game.solids, 0.5);
-    }
-    grid.update(target);
-    return grid.direction(game.santa.pos);
-  };
 }

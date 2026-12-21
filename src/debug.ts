@@ -4,7 +4,7 @@
  * single-player game) it only reads state.
  */
 export interface BaseDebugHook {
-  /** Which screen is running ("arena", "level", "gallery"). */
+  /** Which screen is running ("arena", "level", "boss", "gallery"). */
   mode: string;
   /** True once the first frame has rendered. */
   ready: boolean;
@@ -100,9 +100,39 @@ export interface LevelDebugHook extends ArenaDebugHook {
   music(): { track: string; playing: boolean };
 }
 
+/** THE IRON DOME (?boss=iron-dome): the fight's state, for the scripted boss kill. */
+export interface BossDebugHook extends ArenaDebugHook {
+  boss(): {
+    /** 1–3, then 4 once the dome has cracked. */
+    phase: number;
+    /** 0 → 1: what is left of the current phase. */
+    phaseHealth: number;
+    objective: string;
+    deaths: number;
+    spend: number;
+    interceptions: number;
+    complete: boolean;
+    dome: {
+      x: number;
+      z: number;
+      state: string;
+      overload: number;
+      shellRadius: number;
+      /** Heading (atan2(x, z)) from the core to the middle of the gap. */
+      gapAngle: number;
+      gapHalfWidth: number;
+    };
+    batteries: { x: number; z: number; hp: number; magazine: number }[];
+    truck: { x: number; z: number; hp: number; state: string; scrambled: boolean } | null;
+  };
+  pathDirection(x: number, z: number): { x: number; z: number } | null;
+  announcements(): string[];
+  music(): { track: string; playing: boolean };
+}
+
 declare global {
   interface Window {
-    __game?: BaseDebugHook & Partial<LevelDebugHook>;
+    __game?: BaseDebugHook & Partial<LevelDebugHook & BossDebugHook>;
   }
 }
 

@@ -1,4 +1,4 @@
-import { type Material, Mesh, type Object3D, RingGeometry, SphereGeometry } from 'three';
+import { BoxGeometry, type Material, Mesh, type Object3D, RingGeometry, SphereGeometry } from 'three';
 import type { Vec2 } from '../../core/math';
 import { SHOT_HEIGHT } from '../../game/aim';
 import { toonMaterial } from '../toon';
@@ -16,6 +16,9 @@ interface Effect {
 const blastGeometry = new SphereGeometry(1, 16, 12);
 const ringGeometry = new RingGeometry(0.85, 1, 48);
 ringGeometry.rotateX(-Math.PI / 2);
+const confettiGeometry = new BoxGeometry(0.13, 0.02, 0.13);
+const CONFETTI_COLORS = [0xd62828, 0x2a9d8f, 0xf1c453, 0xf4efe6];
+const CONFETTI_PIECES = 8;
 
 /** Short-lived visual effects (explosions, shockwaves). Purely cosmetic. */
 export class Effects {
@@ -78,6 +81,35 @@ export class Effects {
       mesh.scale.setScalar(0.18 + 0.25 * t);
       mesh.position.y = SHOT_HEIGHT + 0.4 * t;
       material.opacity = 0.8 * (1 - t);
+    });
+  }
+
+  /** A present shot out of the air: a grey burst and a scatter of wrapping paper. */
+  intercept(pos: Vec2): void {
+    this.puff(pos, SHOT_HEIGHT, 0.5);
+    for (let i = 0; i < CONFETTI_PIECES; i++) {
+      const heading = (i / CONFETTI_PIECES) * Math.PI * 2;
+      const vx = Math.sin(heading) * 2.2;
+      const vz = Math.cos(heading) * 2.2;
+      const material = toonMaterial(CONFETTI_COLORS[i % CONFETTI_COLORS.length]!, { transparent: true });
+      const mesh = new Mesh(confettiGeometry, material);
+      this.add(mesh, material, 0.7, (t) => {
+        const s = t * 0.7;
+        mesh.position.set(pos.x + vx * s, SHOT_HEIGHT + 1.6 * s - 4 * s * s, pos.z + vz * s);
+        mesh.rotation.set(s * 12 + i, s * 9, 0);
+        material.opacity = 1 - t * t;
+      });
+    }
+  }
+
+  /** A small puff of grey smoke: an interceptor or missile leaving its launcher. */
+  puff(pos: Vec2, height: number, size = 0.35): void {
+    const material = toonMaterial(0xcfcfcf, { transparent: true });
+    const mesh = new Mesh(blastGeometry, material);
+    this.add(mesh, material, 0.4, (t) => {
+      mesh.position.set(pos.x, height + 0.3 * t, pos.z);
+      mesh.scale.setScalar(size * (0.5 + t));
+      material.opacity = 0.7 * (1 - t);
     });
   }
 

@@ -18,3 +18,4 @@ sack-trench-small.glb https://poly.pizza/m/iHyRewQQcN
 computer-large.glb   https://poly.pizza/m/or4LLmesjq
 barrier-large.glb    https://poly.pizza/m/gLbBiYwt7l
 container-small.glb  https://poly.pizza/m/B79i6fHgVU
+geodesic-dome.glb    https://poly.pizza/m/T7Ge6maWq4

@@ -8,7 +8,7 @@ import { JAMMER } from '../entities/devices';
 import type { Enemy } from '../entities/Enemy';
 import { SHOT_HEIGHT, aimDirection } from '../game/aim';
 import type { Game, PlayerControls, ScreenTest } from '../game/Game';
-import type { PlayEvent } from '../game/LevelRunner';
+import type { PlayEvent } from '../game/Mission';
 import { type Projector, cameraProjector } from '../render/projection';
 import { WorldView } from '../render/views/WorldView';
 import { BarkBubbles } from '../ui/BarkBubbles';
@@ -50,11 +50,22 @@ export interface PlayFrame {
   project: Projector;
 }
 
+/** A wider, anchored framing for arenas (a boss fight) instead of the plain follow camera. */
+export interface CameraFraming {
+  /** Ground area always in frame (CameraRig.setMinimumView). */
+  minView: { width: number; depth: number };
+  /** The camera leans from Santa toward this point... */
+  anchor: Vec2;
+  /** ...by this fraction (0 follows Santa, 1 stays on the anchor). */
+  pull: number;
+}
+
 export interface PlayHooks {
   /** Runs every rendered frame, after the world view and HUD have updated. */
   onFrame?(frame: PlayFrame): void;
   /** Extra fields for the window debug hook. */
   debug?: object;
+  camera?: CameraFraming;
 }
 
 const NOTHING_PRESSED: ReadonlySet<Action> = new Set();
@@ -71,8 +82,11 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
   const threats = new ThreatIndicators(uiRoot);
   const barks = new BarkBubbles(uiRoot);
   const project = cameraProjector(rig.camera);
+  const framing = hooks.camera;
+  if (framing) rig.setMinimumView(framing.minView.width, framing.minView.depth);
+  const frame = (goal: Vec2): Vec2 => (framing ? lerpVec(goal, framing.anchor, framing.pull) : goal);
   let game = source.game;
-  rig.snapTo(game.santa.pos);
+  rig.snapTo(frame(game.santa.pos));
 
   let aim: Vec2 | null = null;
   const screen: ScreenTest = { isOnScreen: (p, height) => rig.isOnScreen(p, height) };
@@ -105,7 +119,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
 
     if (source.game !== game) {
       game = source.game;
-      rig.snapTo(game.santa.pos);
+      rig.snapTo(frame(game.santa.pos));
     }
 
     // The camera has not moved since these steps ran, so this re-checks each attack against the frame they happened in.
@@ -127,7 +141,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     const frameDt = Math.min(elapsed, 0.1);
     const alpha = source.paused ? 1 : clock.alpha;
     const santaPos = lerpVec(game.santa.prevPos, game.santa.pos, alpha);
-    rig.update(frameDt, aim ? add(santaPos, scale(aim, AIM_LEAD)) : santaPos);
+    rig.update(frameDt, frame(aim ? add(santaPos, scale(aim, AIM_LEAD)) : santaPos));
     stage.follow(rig.focusPoint);
     worldView.update(game, alpha, frameDt, events);
     hud.update(game);

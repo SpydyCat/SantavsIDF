@@ -9,7 +9,10 @@ import { type Hit, type HitOutcome, NO_EFFECT } from './hits';
 import type { Projectile } from './Projectile';
 import type { Santa } from './Santa';
 
-export type EnemyType = 'dummy' | 'techSoldier' | 'shieldOperator' | 'drone';
+/** The parts of THE IRON DOME boss. */
+export type BossPartType = 'launcherBattery' | 'radarTruck' | 'domeCore';
+
+export type EnemyType = 'dummy' | 'techSoldier' | 'shieldOperator' | 'drone' | BossPartType;
 
 export interface Bounds {
   minX: number;
@@ -34,6 +37,13 @@ export interface EnemyWorld {
   hitSanta(hit: Hit): HitOutcome;
   fire(projectile: Projectile): void;
   markBlast(blast: BlastSpec): void;
+  /** Santa's presents still flying (air defenses shoot at them). */
+  presentsInFlight(): readonly Projectile[];
+  /** True if an interceptor is already chasing `present`. */
+  isTargeted(present: Projectile): boolean;
+  launchInterceptor(from: Vec2, target: Projectile): void;
+  /** Adds a new enemy (a drone launched by the boss); it joins after this step. */
+  spawn(enemy: Enemy): void;
   /** Alerts every enemy within `radius` of `pos` (they heard the commotion). */
   alertNear(pos: Vec2, radius: number): void;
   bark(source: Enemy, kind: BarkKind): void;
@@ -70,6 +80,8 @@ export abstract class Enemy {
   flying = false;
   /** Once alerted, an enemy hunts Santa for good. */
   alerted = false;
+  /** Boss machinery: the candy-cane hook still hurts it but cannot stun it. */
+  resistsHookStun = false;
   /** Distance moved per second during the last update, for walk animations. */
   speed = 0;
   /** Height of the body's middle; the on-screen test is made at this height. */

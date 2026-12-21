@@ -3,6 +3,8 @@
 // sabotages the relays, then plants, defends and detonates the EMP device. Santa's health is topped up
 // with the `heal` testing cheat so the run cannot fail on bad luck; everything else is played for real.
 
+import { autopilot, frameWaiter } from './pilot.mjs';
+
 /** The route: three memories picked up on the way, three relays, then the plant site. */
 const ROUTE = [
   { name: 'memory fog', x: 19.5, z: 37, until: (s) => s.level.memoriesFound >= 1 },
@@ -37,10 +39,7 @@ export const levelRun = {
       });
     const pilot = autopilot(page);
     // The simulation (and its step counter) stands still while a memory scene is open; frames keep coming.
-    const waitFrames = async (count) => {
-      const start = await page.evaluate(() => window.__game.frames);
-      await page.waitForFunction((target) => window.__game.frames >= target, start + count, { timeout: 30_000, polling: 50 });
-    };
+    const waitFrames = frameWaiter(page);
 
     let state = await snapshot();
     assert(state.level.step === 'relays', `the level should start on the relays, got ${state.level.step}`);
@@ -76,7 +75,7 @@ export const levelRun = {
 
       while (leg < ROUTE.length && ROUTE[leg].until(state)) leg++;
       const goal = goalFor(state, leg);
-      await pilot.fight(state);
+      await fight(page, pilot, state);
       await pilot.walk(goal, state);
       if (goal.interact && state.prompt) await page.keyboard.press('KeyE');
 
@@ -146,58 +145,18 @@ function goalFor(state, leg) {
   return { name: step, ...PLANT, interact: step === 'detonate' };
 }
 
-/** Movement keys and the mouse, driven from the game's own path query and enemy list. */
-function autopilot(page) {
-  const held = new Set();
-  let firing = false;
-
-  const hold = async (key, on) => {
-    if (on && !held.has(key)) {
-      held.add(key);
-      await page.keyboard.down(key);
-    } else if (!on && held.has(key)) {
-      held.delete(key);
-      await page.keyboard.up(key);
-    }
-  };
-  const setFiring = async (on) => {
-    if (on === firing) return;
-    firing = on;
-    if (on) await page.mouse.down();
-    else await page.mouse.up();
-  };
-  const pointAt = async (x, z) => {
-    const p = await page.evaluate(([wx, wz]) => window.__game.toScreen(wx, wz), [x, z]);
-    await page.mouse.move(p.x, p.y);
-  };
-
-  return {
-    async walk(goal, state) {
-      const close = Math.hypot(goal.x - state.santa.x, goal.z - state.santa.z) < 0.6;
-      const dir = close ? null : await page.evaluate(([x, z]) => window.__game.pathDirection(x, z), [goal.x, goal.z]);
-      await hold('KeyD', !!dir && dir.x > 0.38);
-      await hold('KeyA', !!dir && dir.x < -0.38);
-      await hold('KeyS', !!dir && dir.z > 0.38);
-      await hold('KeyW', !!dir && dir.z < -0.38);
-      if (!firing && dir) await pointAt(state.santa.x + dir.x * 4, state.santa.z + dir.z * 4);
-    },
-    async fight(state) {
-      const target = nearestThreat(state);
-      await setFiring(!!target);
-      if (!target) return;
-      await pointAt(target.x, target.z);
-      if (target.type === 'shieldOperator' && target.distance < 8.5 && state.hook === 'ready') {
-        await page.mouse.down({ button: 'right' });
-        await page.mouse.up({ button: 'right' });
-      }
-      const crowd = state.enemies.filter((e) => Math.hypot(e.x - state.santa.x, e.z - state.santa.z) < 9).length;
-      if (state.spirit >= 100 && crowd >= 2) await page.keyboard.press('KeyQ');
-    },
-    async release() {
-      for (const key of [...held]) await hold(key, false);
-      await setFiring(false);
-    },
-  };
+/** Shoots the nearest enemy in range, hooks shield operators, and uses Silent Night on a crowd. */
+async function fight(page, pilot, state) {
+  const target = nearestThreat(state);
+  await pilot.fire(!!target);
+  if (!target) return;
+  await pilot.aim(target.x, target.z);
+  if (target.type === 'shieldOperator' && target.distance < 8.5 && state.hook === 'ready') {
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.up({ button: 'right' });
+  }
+  const crowd = state.enemies.filter((e) => Math.hypot(e.x - state.santa.x, e.z - state.santa.z) < 9).length;
+  if (state.spirit >= 100 && crowd >= 2) await page.keyboard.press('KeyQ');
 }
 
 function nearestThreat(state) {

@@ -2,6 +2,7 @@ import { type Vec2, add, length, lerpVec, normalize, scale, sub } from '../core/
 import type { GameEvent } from '../game/events';
 import { segmentCircleT } from '../systems/combat';
 import { type Box, moveCircle, raycastBoxes } from '../world/collision';
+import { type RingWall, firstRingHit } from '../world/ring';
 import type { Enemy } from './Enemy';
 import type { Hit, HitOutcome } from './hits';
 import type { Santa } from './Santa';
@@ -27,6 +28,7 @@ export type HookState = 'ready' | 'flying' | 'latched' | 'retracting';
 export interface HookWorld {
   readonly santa: Santa;
   readonly solids: readonly Box[];
+  readonly barriers: readonly RingWall[];
   readonly enemies: readonly Enemy[];
   hitEnemy(enemy: Enemy, hit: Hit): HitOutcome;
   emit(event: GameEvent): void;
@@ -71,21 +73,23 @@ export class CandyCaneHook {
   private fly(dt: number, world: HookWorld): void {
     const stepLength = Math.min(HOOK_TUNING.speed * dt, HOOK_TUNING.range - this.traveled);
     const next = add(this.tip, scale(this.dir, stepLength));
-    const wall = raycastBoxes(this.tip, next, world.solids, (b) => b.blocksShots);
-    const maxT = wall ? wall.t : 1;
+    const box = raycastBoxes(this.tip, next, world.solids, (b) => b.blocksShots);
+    const shell = firstRingHit(this.tip, next, world.barriers);
+    const wall = box !== null || shell !== null;
+    const wallT = Math.min(box ? box.t : 1, shell ?? 1);
 
     let best: { t: number; enemy: Enemy } | null = null;
     for (const enemy of world.enemies) {
       if (!enemy.alive) continue;
       const t = segmentCircleT(this.tip, next, enemy.pos, enemy.radius + HOOK_TUNING.tipRadius);
-      if (t !== null && t <= maxT && (best === null || t < best.t)) best = { t, enemy };
+      if (t !== null && t <= wallT && (best === null || t < best.t)) best = { t, enemy };
     }
 
     if (best) {
       this.tip = lerpVec(this.tip, next, best.t);
       this.latch(best.enemy, world);
     } else if (wall) {
-      this.tip = wall.point;
+      this.tip = lerpVec(this.tip, next, wallT);
       this.state = 'retracting';
     } else {
       this.tip = next;
@@ -102,7 +106,7 @@ export class CandyCaneHook {
       return;
     }
     enemy.breakShield();
-    enemy.stun(HOOK_TUNING.stun);
+    if (!enemy.resistsHookStun) enemy.stun(HOOK_TUNING.stun);
     this.target = enemy;
     this.state = 'latched';
     this.latchTimer = 0;

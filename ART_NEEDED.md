@@ -29,12 +29,12 @@ Art the game wants but that could not be found under an acceptable license (CC0 
 
 ## THE IRON DOME boss
 
-| Need | Planned stand-in (M8) |
-| ----- | ----- |
-| Interceptor launcher battery | "Missile Turret" by Zsky (CC-BY) |
-| Interceptor missile | "Missile" by Jarlan Perez (CC-BY) |
-| Mobile radar vehicle | "M939 Truck" by J-Toastie (CC-BY) with Quaternius' roof radar (CC0) on top |
-| The dome itself | Quaternius' geodesic dome (CC0), plus a shield effect drawn in code |
+| Need | Where it's used | Current stand-in | What would be ideal |
+| ----- | ----- | ----- | ----- |
+| **Interceptor launcher battery** | Phase 1 | "Missile Turret" by Zsky (CC-BY). Coverage rings, magazine pips and the salvo warning are drawn in code. | A truck-mounted launcher with a box of tubes that visibly empty and reload. |
+| **Interceptor and strike missiles** | Phases 1 and 2 | Drawn in code (a cylinder, a cone nose and fins). | A small low-poly missile with a separate exhaust flame. |
+| **Mobile radar vehicle** | Phase 2 | "M939 Truck" by J-Toastie (CC-BY) carrying Quaternius' "Roof Radar" (CC0). The sweep cone is drawn in code. | A radar truck with a raised, rotating panel. |
+| **The dome itself** | Phase 3 | Quaternius' "Geodesic Dome" (CC0) as the core, with the shell, the opening and the crack shards drawn in code. | A stylized dome generator with a core that can glow and break apart. |
 
 A purpose-built, stylized boss set would be better than these stand-ins.
 

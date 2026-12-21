@@ -50,6 +50,7 @@ export const MODELS = {
   serverBank: { path: 'Models/quaternius/computer-large.glb', fit: 'height', size: 1.9 },
   barrierLarge: { path: 'Models/quaternius/barrier-large.glb', fit: 'height', size: 1.2 },
   containerSmall: { path: 'Models/quaternius/container-small.glb', fit: 'height', size: 2.4 },
+  domeCore: { path: 'Models/quaternius/geodesic-dome.glb', fit: 'max', size: 3.4 },
 
   // Kenney, CC0 (Poly Pizza).
   relay: { path: 'Models/kenney-polypizza/wireless-machine.glb', fit: 'height', size: 1.3 },
@@ -60,6 +61,12 @@ export const MODELS = {
 
   // "Drone" by NateGazzard, CC-BY 3.0 (Poly Pizza).
   drone: { path: 'Models/nategazzard/drone.glb', fit: 'max', size: 1.5 },
+
+  // "Missile Turret" by Zsky, CC-BY 3.0 (Poly Pizza).
+  launcherBattery: { path: 'Models/zsky/missile-turret.glb', fit: 'max', size: 3.2 },
+
+  // "M939 Truck" by J-Toastie, CC-BY 3.0 (Poly Pizza). Authored facing -X.
+  radarTruck: { path: 'Models/j-toastie/m939-truck.glb', fit: 'max', size: 5, yaw: Math.PI / 2 },
 } as const satisfies Record<string, ModelSpec>;
 
 export type ModelKey = keyof typeof MODELS;

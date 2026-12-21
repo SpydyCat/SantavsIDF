@@ -135,16 +135,22 @@ The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Gam
 
 ## M8: THE IRON DOME boss
 
-**How:** `src/content/bosses/ironDome.ts`, a boss arena and a three-phase controller, following the Design Doc §5 draft.
+**How:** following the Design Doc §13 draft (#3). `src/content/bosses/ironDome.ts` holds the arena and the fight's data: placements, the radar truck's route, PA lines. `src/game/IronDomeRunner.ts` runs the three phases. It shares a small mission base with `LevelRunner`, split out of it, for draining events, death and respawn, completion and PA lines. A death restarts the current phase. Every boss part is an `Enemy`, so presents, explosions, Silent Night, EMP pulses and the no-off-screen-hits rule apply to them unchanged. The hook damages them but cannot stun them.
 
-- [ ] Phase 1: launcher batteries. Telegraphed ground-target missiles; interceptors shoot Santa's presents out of the air.
-- [ ] Phase 2: mobile radar with interceptor drones. A sweeping radar cone calls in drones.
-- [ ] Phase 3: the Dome core. Get inside and overload it with present explosions.
-- [ ] Boss health and phase HUD
-- [ ] Music: "THE IRON DOME"
-- [ ] Victory beat: the dome cracks
-- [ ] Unit tests: phase transitions, interceptor targeting, overload meter
-- [ ] Smoke: scripted boss kill
+- Phase 1 (`LauncherBattery`): three batteries. Each fires telegraphed missile salvos at Santa. Each also intercepts presents inside its coverage ring from a magazine of interceptors that reloads slowly. A present fired from inside a battery's minimum range cannot be caught. Santa wins by saturating the batteries or by getting close.
+- Phase 2 (`RadarTruck`): a truck drives a loop around the dome while its radar cone sweeps. If the cone holds Santa in sight for a moment it locks on: the dome launches an interceptor drone and fires missile strikes at him for as long as the cone keeps him in sight, up to a couple of seconds. The drone guards the truck by flying into Santa's line of fire. Cover blocks the radar. EMP canisters along the route blind the radar and stop the truck.
+- Phase 3 (`DomeCore`): an energy shell rises around the core with one gap that slowly turns. Santa and shots only cross the shell at the gap. Inside, the core fires bullet rings and a telegraphed purge. Every present explosion inside the shell feeds an overload meter, which drains when Santa stops. A full meter cracks the dome.
+
+- [x] Phase 1: launcher batteries. Telegraphed ground-target missiles; interceptors shoot Santa's presents out of the air.
+- [x] Phase 2: mobile radar with interceptor drones. A sweeping radar cone calls in drones.
+- [x] Phase 3: the Dome core. Get inside and overload it with present explosions.
+- [x] Boss health and phase HUD
+- [x] Music: "THE IRON DOME"
+- [x] Victory beat: the dome cracks
+- [x] Unit tests: phase transitions, interceptor targeting, overload meter
+- [x] Smoke: scripted boss kill
+
+**Built:** play it with `?boss=iron-dome`. The fight is data (`src/content/bosses/ironDome.ts`) run by `src/game/IronDomeRunner.ts`, which shares `src/game/Mission.ts` (events, death and respawn, completion, PA lines) with the level runner. Phase 1: three batteries, each with a 9 m coverage ring, a 3.5 m minimum range and a magazine of four interceptors that reloads slowly. They fire telegraphed three-missile salvos (one aimed, one leading Santa, one scattered). Phase 2: the radar truck drives its loop while the cone sweeps. Holding Santa for 0.7 s locks it on; the dome then strikes and launches an interceptor drone (three at most) that hangs between the truck and Santa. Cover blocks the cone, the EMP canisters on the route blind it and stop the truck, and they come back 12 s after use. The drones go down with the truck. Phase 3: the shell (`src/world/ring.ts`) stops Santa, presents and the hook everywhere except at the turning gap. The core takes no damage. It fires bullet rings and a telegraphed purge, and only Santa's explosions inside the shell fill the overload. A full meter cracks the dome: shards, shockwaves, a last PA line and an ending card with the total spend. Every interceptor and missile adds $50,000 to the spend counter under the three-segment boss bar. A death restarts the current phase and keeps Santa's spirit. Eighteen PA lines carry the satire, and each phase change clears the PA queue so stale hints do not play. Tests: `tests/ironDome.test.ts` and `tests/ring.test.ts`. The `boss` smoke scenario plays the whole fight on autopilot and checks the interceptions, salvos, radar lock, all three phases, the crack, the music and that no hit came from off screen. The `boss-respawn` scenario dies in phase 1 and checks the restart.
 
 ## M9: Game flow and UI
 

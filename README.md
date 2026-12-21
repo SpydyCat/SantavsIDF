@@ -38,6 +38,7 @@ npm run smoke      # builds, boots the game in headless Chrome, fails on console
 Until the title screen and level flow exist (M9), the game boots into a screen chosen with a query string:
 
 - `?level=emp`: the EMP level. Sabotage three relays (E / X), plant the EMP device at the radar mast, hold the area while it charges, detonate it
+- `?boss=iron-dome`: THE IRON DOME. Three phases: take out the interceptor batteries (get inside their minimum range), destroy the mobile radar (break line of sight, EMP it), then get through the opening in the Dome's shell and overload it from inside
 - *(none)*: the test yard with training dummies, for trying the weapons
 - `?sandbox=encounter`: the test yard with the EMP level's enemy squad (Tech Soldiers, a Shield Operator, a Drone)
 - `?sandbox=emp`: EMP devices: canisters to shoot next to a Shield Operator and a Drone, a relay to sabotage (E / X), and a jammer pylon in the far corner
@@ -47,7 +48,7 @@ Until the title screen and level flow exist (M9), the game boots into a screen c
 
 ```
 Assets/        Music, models and sound effects (served as static files)
-src/app/       Engine setup, the shared play loop, the level screen
+src/app/       Engine setup, the shared play loop, the level and boss screens
 src/audio/     Music
 src/assets/    Model manifest and loader (toon conversion, normalization)
 src/core/      Game loop, input, math helpers
@@ -56,7 +57,7 @@ src/world/     Collision, level geometry, enemy pathfinding
 src/entities/  Santa, enemies, projectiles, pickups
 src/systems/   Cross-cutting gameplay systems (EMP, combat)
 src/content/   Level and boss data, enemy barks
-src/game/      The simulation that ties it all together, and the level runner (objectives, checkpoints)
+src/game/      The simulation that ties it all together, and the mission runners (the level's objectives and checkpoints, the boss's phases)
 src/sandbox/   Test screens (test yard, model gallery)
 src/ui/        HUD, threat arrows, bark bubbles, menus
 scripts/       Smoke-test tooling

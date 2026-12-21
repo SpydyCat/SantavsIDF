@@ -5,7 +5,7 @@ import type { Enemy } from '../entities/Enemy';
 import { ShieldOperator } from '../entities/ShieldOperator';
 import { TechSoldier } from '../entities/TechSoldier';
 import type { GameEvent } from './events';
-import { Game, type PlayerControls, type ScreenTest } from './Game';
+import { Game } from './Game';
 import {
   type Checkpoint,
   type DevicePlacement,
@@ -15,9 +15,8 @@ import {
   type MemoryItem,
   inZone,
 } from './level';
+import { Mission } from './Mission';
 
-/** Seconds between Santa going down and the respawn at the last checkpoint. */
-export const RESPAWN_DELAY = 2.5;
 /** Seconds between detonation and the level-complete screen. */
 export const COMPLETE_DELAY = 3;
 /** Christmas Spirit for finding a Rudolph memory (Design Doc §4.2). */
@@ -27,28 +26,16 @@ export const MEMORY_PICKUP_RANGE = 1.1;
 
 export type ObjectiveStep = 'relays' | 'plant' | 'defend' | 'detonate' | 'complete';
 
-/** Level-flow events, alongside the simulation's own. */
-export type LevelEvent =
-  | { type: 'objective'; step: ObjectiveStep }
-  | { type: 'checkpoint'; id: string }
-  | { type: 'memoryFound'; id: string }
-  | { type: 'announcement'; text: string }
-  | { type: 'respawned' }
-  | { type: 'levelComplete' };
-
-export type PlayEvent = GameEvent | LevelEvent;
-
 /**
  * Runs one level on top of a Game: the objective chain, encounters,
  * checkpoints, memories and PA lines. Progress lives here, not in the Game,
  * so when Santa dies the Game is rebuilt at the last checkpoint with
  * everything already done still done.
  */
-export class LevelRunner {
+export class LevelRunner extends Mission {
   game: Game;
   step: ObjectiveStep = 'relays';
   checkpoint: Checkpoint;
-  deaths = 0;
   /** A memory scene waiting to be read. The level is paused until it is closed. */
   scene: MemoryItem | null = null;
   readonly relaysDone = new Set<string>();
@@ -58,18 +45,15 @@ export class LevelRunner {
   readonly memoriesFound = new Set<string>();
   /** Seconds since the EMP device was planted. */
   defendTime = 0;
-  private readonly playedAnnouncements = new Set<string>();
-  private events: PlayEvent[] = [];
   private encounterEnemies = new Map<string, Enemy[]>();
   private placedDevices = new Map<Device, string>();
   private relays = new Map<number, string>();
   private bomb: EmpBomb | null = null;
   private bombArmed = false;
   private wavesSent = 0;
-  private deadFor: number | null = null;
-  private completeIn: number | null = null;
 
   constructor(readonly level: LevelDefinition) {
+    super();
     const start = level.checkpoints[0];
     if (!start) throw new Error(`Level ${level.id} has no checkpoints`);
     this.checkpoint = start;
@@ -78,41 +62,13 @@ export class LevelRunner {
   }
 
   /** True while the simulation should not advance: a memory scene is open or the level is over. */
-  get paused(): boolean {
-    return this.scene !== null || this.step === 'complete';
+  override get paused(): boolean {
+    return super.paused || this.scene !== null;
   }
 
   /** The planted (or plantable) EMP device, once every relay is down. */
   get empBomb(): EmpBomb | null {
     return this.bomb;
-  }
-
-  update(dt: number, controls: PlayerControls, screen: ScreenTest): void {
-    if (this.paused) return;
-    this.game.step(dt, controls, screen);
-    // Reacting can cause more events (opening the gate), so keep draining until it settles.
-    for (let batch = this.game.drainEvents(); batch.length > 0; batch = this.game.drainEvents()) {
-      for (const event of batch) {
-        this.events.push(event);
-        this.onGameEvent(event);
-      }
-    }
-    this.trackEncounters();
-    this.trackDevices();
-    if (this.game.santa.alive) {
-      this.enterZones();
-      this.pickUpMemories();
-    }
-    this.updateDefense(dt);
-    this.updateDeath(dt);
-    this.updateCompletion(dt);
-  }
-
-  /** Returns and clears the events since the last call: the Game's and the level's. */
-  drainEvents(): PlayEvent[] {
-    const drained = this.events;
-    this.events = [];
-    return drained;
   }
 
   closeScene(): void {
@@ -189,7 +145,17 @@ export class LevelRunner {
 
   // ---------- Objective chain ----------
 
-  private onGameEvent(event: GameEvent): void {
+  protected afterStep(dt: number): void {
+    this.trackEncounters();
+    this.trackDevices();
+    if (this.game.santa.alive) {
+      this.enterZones();
+      this.pickUpMemories();
+    }
+    this.updateDefense(dt);
+  }
+
+  protected onGameEvent(event: GameEvent): void {
     switch (event.type) {
       case 'relaySabotaged':
         this.onRelaySabotaged(event.deviceId);
@@ -209,11 +175,8 @@ export class LevelRunner {
         this.moment('armed');
         break;
       case 'empDetonated':
-        this.completeIn = COMPLETE_DELAY;
+        this.finishIn(COMPLETE_DELAY);
         this.moment('detonated');
-        break;
-      case 'santaDied':
-        this.deadFor = 0;
         break;
       default:
         break;
@@ -250,13 +213,8 @@ export class LevelRunner {
     if (this.bomb.progress >= 0.5) this.moment('halfCharged');
   }
 
-  private updateCompletion(dt: number): void {
-    if (this.completeIn === null) return;
-    this.completeIn -= dt;
-    if (this.completeIn > 0) return;
-    this.completeIn = null;
+  protected onComplete(): void {
     this.setStep('complete');
-    this.emit({ type: 'levelComplete' });
   }
 
   private setStep(step: ObjectiveStep): void {
@@ -309,18 +267,9 @@ export class LevelRunner {
     }
   }
 
-  // ---------- Death and respawn ----------
+  // ---------- Respawn ----------
 
-  private updateDeath(dt: number): void {
-    // After the detonation the level is won, whatever happens to Santa.
-    if (this.deadFor === null || this.completeIn !== null) return;
-    this.deadFor += dt;
-    if (this.deadFor >= RESPAWN_DELAY) this.respawn();
-  }
-
-  private respawn(): void {
-    this.deadFor = null;
-    this.deaths++;
+  protected respawn(): void {
     const spirit = this.game.spirit.value;
     // A charge in progress is lost; an armed device stays armed.
     if (this.step === 'defend') this.step = 'plant';
@@ -344,17 +293,7 @@ export class LevelRunner {
   private respawnLine(): void {
     const lines = this.level.announcements.filter((line) => 'moment' in line.when && line.when.moment === 'respawn');
     const line = lines[(this.deaths - 1) % Math.max(1, lines.length)];
-    if (line) this.emit({ type: 'announcement', text: line.text });
-  }
-
-  private announce(id: string, text: string): void {
-    if (this.playedAnnouncements.has(id)) return;
-    this.playedAnnouncements.add(id);
-    this.emit({ type: 'announcement', text });
-  }
-
-  private emit(event: LevelEvent): void {
-    this.events.push(event);
+    if (line) this.say(line.text);
   }
 }
 

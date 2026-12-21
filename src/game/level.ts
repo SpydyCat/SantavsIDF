@@ -1,5 +1,5 @@
 import type { Vec2 } from '../core/math';
-import type { EnemyType } from '../entities/Enemy';
+import type { BossPartType, EnemyType } from '../entities/Enemy';
 import type { LevelGeometry } from '../world/geometry';
 
 /** An axis-aligned rectangle on the ground, by center and size. */
@@ -14,7 +14,8 @@ export function inZone(p: Vec2, zone: Zone): boolean {
   return Math.abs(p.x - zone.x) <= zone.width / 2 && Math.abs(p.z - zone.z) <= zone.depth / 2;
 }
 
-export type HostileType = Exclude<EnemyType, 'dummy'>;
+/** Enemies a level can place (boss parts belong to their boss fight). */
+export type HostileType = Exclude<EnemyType, 'dummy' | BossPartType>;
 
 export interface EnemyPlacement {
   type: HostileType;

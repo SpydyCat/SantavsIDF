@@ -4,7 +4,8 @@ import { EMP_BOMB, EmpBomb, EmpCanister, Relay } from '../src/entities/devices';
 import { TechSoldier } from '../src/entities/TechSoldier';
 import type { PlayerControls, ScreenTest } from '../src/game/Game';
 import type { LevelDefinition } from '../src/game/level';
-import { COMPLETE_DELAY, LevelRunner, MEMORY_SPIRIT, type PlayEvent, RESPAWN_DELAY } from '../src/game/LevelRunner';
+import { COMPLETE_DELAY, LevelRunner, MEMORY_SPIRIT } from '../src/game/LevelRunner';
+import { type PlayEvent, RESPAWN_DELAY } from '../src/game/Mission';
 import { gate, perimeter } from '../src/world/geometry';
 
 const DT = 1 / 60;

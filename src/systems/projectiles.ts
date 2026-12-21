@@ -5,10 +5,12 @@ import type { Hit, HitOutcome, Team } from '../entities/hits';
 import type { Explosive, Projectile } from '../entities/Projectile';
 import type { Santa } from '../entities/Santa';
 import { type Box, raycastBoxes } from '../world/collision';
+import { type RingWall, firstRingHit } from '../world/ring';
 import { segmentCircleT } from './combat';
 
 export interface ProjectileWorld {
   readonly solids: readonly Box[];
+  readonly barriers: readonly RingWall[];
   readonly enemies: readonly Enemy[];
   readonly devices: readonly Device[];
   readonly santa: Santa;
@@ -29,7 +31,8 @@ export function stepProjectile(p: Projectile, dt: number, world: ProjectileWorld
   p.life -= dt;
 
   const wall = raycastBoxes(p.pos, next, world.solids, (b) => b.blocksShots);
-  const wallT = wall ? wall.t : 1;
+  const shell = firstRingHit(p.pos, next, world.barriers);
+  const wallT = Math.min(wall ? wall.t : 1, shell ?? 1);
   const target = firstTarget(p, next, wallT, world);
 
   if (target) {
@@ -43,6 +46,10 @@ export function stepProjectile(p: Projectile, dt: number, world: ProjectileWorld
     return;
   }
 
+  if (shell !== null && (!wall || shell <= wall.t)) {
+    detonate(p, add(lerpVec(p.pos, next, shell), scale(normalize(p.vel), -WALL_STANDOFF)), world);
+    return;
+  }
   if (wall) {
     detonate(p, add(wall.point, scale(wall.normal, WALL_STANDOFF)), world);
     return;

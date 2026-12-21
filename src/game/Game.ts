@@ -1,4 +1,4 @@
-import { type Vec2, add, distance, fromAngle, length, normalize, rotate, scale, sub } from '../core/math';
+import { type Vec2, add, distance, fromAngle, length, lerpVec, normalize, rotate, scale, sub } from '../core/math';
 import { type Rng, range, seededRng } from '../core/random';
 import { BARK_CHANCE, BARKS, type BarkKind, type BarkSpeaker } from '../content/barks';
 import { type Blast, type BlastSpec, makeBlast } from '../entities/Blast';
@@ -11,11 +11,13 @@ import { type Explosive, PRESENT, type Projectile, makePresent } from '../entiti
 import { Santa, type SantaControls } from '../entities/Santa';
 import { explosionDamage } from '../systems/combat';
 import { EMP, EmpPulse } from '../systems/Emp';
+import { type Interceptor, makeInterceptor, stepInterceptor } from '../systems/interception';
 import { stepProjectile } from '../systems/projectiles';
 import { SpiritMeter } from '../systems/SpiritMeter';
 import { type Box, hasLineOfSight, raycastBoxes, resolveCircle } from '../world/collision';
 import type { LevelGeometry } from '../world/geometry';
 import { NavGrid } from '../world/NavGrid';
+import { type RingWall, constrainToRing, firstRingHit } from '../world/ring';
 import type { GameEvent } from './events';
 
 /** Everything the player asks for in one step. */
@@ -62,9 +64,15 @@ export class Game {
   devices: Device[] = [];
   /** EMP pulses still spreading. */
   pulses: EmpPulse[] = [];
+  /** Interceptor missiles chasing Santa's presents. */
+  interceptors: Interceptor[] = [];
+  /** Curved energy walls (the Iron Dome's shell). Only Santa and shots are kept out; no walking enemy fights near one. */
+  barriers: RingWall[] = [];
   /** Simulated seconds since the game started. */
   time = 0;
   private events: GameEvent[] = [];
+  /** Enemies spawned by other enemies this step; they join after everyone has moved. */
+  private spawned: Enemy[] = [];
   private santaDeathReported = false;
   private barkCooldown = 0;
   /** The screen test of the step in progress. */
@@ -116,6 +124,7 @@ export class Game {
     this.barkCooldown = Math.max(0, this.barkCooldown - dt);
     const santa = this.santa;
     santa.update(dt, controls, this.solids);
+    this.keepBehindBarriers();
 
     if (santa.alive) {
       const aim = controls.aim ?? fromAngle(santa.facing);
@@ -129,9 +138,13 @@ export class Game {
     this.nav.update(santa.pos);
     const world = this.enemyWorld(screen);
     for (const enemy of this.enemies) enemy.tick(dt, world);
+    this.enemies.push(...this.spawned);
+    this.spawned = [];
     this.separateBodies();
+    this.keepBehindBarriers();
 
     for (const p of this.projectiles) stepProjectile(p, dt, this);
+    this.stepInterceptors(dt);
     this.projectiles = this.projectiles.filter((p) => p.alive);
     this.stepBlasts(dt);
     const deviceWorld = this.deviceWorld(screen);
@@ -189,6 +202,22 @@ export class Game {
 
   markBlast(spec: BlastSpec): void {
     this.blasts.push(makeBlast(spec));
+    if (spec.kind === 'missile') this.emit({ type: 'missileLaunched', pos: { ...spec.origin } });
+  }
+
+  /** Santa's presents still flying (what air defenses can shoot at). */
+  presentsInFlight(): Projectile[] {
+    return this.projectiles.filter((p) => p.alive && p.kind === 'present');
+  }
+
+  /** True if an interceptor is already chasing `present`. */
+  isTargeted(present: Projectile): boolean {
+    return this.interceptors.some((i) => i.alive && i.target === present);
+  }
+
+  launchInterceptor(from: Vec2, target: Projectile): void {
+    this.interceptors.push(makeInterceptor(from, target));
+    this.emit({ type: 'interceptorLaunched', pos: { ...from } });
   }
 
   emitPulse(origin: Vec2, radius: number, source: DeviceKind): void {
@@ -206,7 +235,7 @@ export class Game {
   }
 
   explode(pos: Vec2, explosive: Explosive, team: Team): void {
-    this.emit({ type: 'explosion', pos: { ...pos }, radius: explosive.radius });
+    this.emit({ type: 'explosion', pos: { ...pos }, radius: explosive.radius, team });
     if (team === 'santa') {
       for (const enemy of this.enemies) {
         if (!enemy.alive) continue;
@@ -238,6 +267,11 @@ export class Game {
     const blocked = raycastBoxes(santa.pos, muzzle, this.solids, (b) => b.blocksShots);
     if (blocked) {
       this.explode(add(blocked.point, scale(blocked.normal, 0.05)), PRESENT.explosion, 'santa');
+      return;
+    }
+    const shell = firstRingHit(santa.pos, muzzle, this.barriers);
+    if (shell !== null) {
+      this.explode(lerpVec(santa.pos, muzzle, Math.max(0, shell - 0.05)), PRESENT.explosion, 'santa');
       return;
     }
     this.projectiles.push(makePresent(muzzle, dir));
@@ -276,6 +310,19 @@ export class Game {
       }
     }
     this.pulses = this.pulses.filter((p) => !p.done);
+  }
+
+  private stepInterceptors(dt: number): void {
+    for (const interceptor of this.interceptors) {
+      if (stepInterceptor(interceptor, dt)) this.emit({ type: 'presentIntercepted', pos: { ...interceptor.pos } });
+    }
+    this.interceptors = this.interceptors.filter((i) => i.alive);
+  }
+
+  /** Santa cannot walk through a barrier except at its gap. */
+  private keepBehindBarriers(): void {
+    const santa = this.santa;
+    for (const ring of this.barriers) santa.pos = constrainToRing(santa.prevPos, santa.pos, santa.radius, ring);
   }
 
   private stepBlasts(dt: number): void {
@@ -373,6 +420,10 @@ export class Game {
       hitSanta: (hit) => this.hitSanta(hit),
       fire: (p) => this.projectiles.push(p),
       markBlast: (spec) => this.markBlast(spec),
+      presentsInFlight: () => this.presentsInFlight(),
+      isTargeted: (present) => this.isTargeted(present),
+      launchInterceptor: (from, target) => this.launchInterceptor(from, target),
+      spawn: (enemy) => this.spawned.push(enemy),
       alertNear: (pos, radius) => this.alertNear(pos, radius),
       bark: (source, kind) => this.bark(source, kind),
       emit: (e) => this.emit(e),

@@ -59,7 +59,7 @@ export class Drone extends Enemy {
         this.fly(this.pos, dt, world);
         break;
       case 'approach':
-        this.fly(santa.pos, dt, world);
+        this.fly(this.approachGoal(world), dt, world);
         if (this.canDrop(world)) this.drop(world);
         break;
       case 'retreat':
@@ -67,6 +67,11 @@ export class Drone extends Enemy {
         if (this.cooldown <= 0) this.state = 'approach';
         break;
     }
+  }
+
+  /** Where the drone heads while it is not retreating: straight at Santa. */
+  protected approachGoal(world: EnemyWorld): Vec2 {
+    return world.santa.pos;
   }
 
   private canDrop(world: EnemyWorld): boolean {

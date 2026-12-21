@@ -4,6 +4,13 @@ const PA_MIN_TIME = 2.5;
 /** Seconds a toast ("Checkpoint") stays up. */
 const TOAST_TIME = 2.2;
 
+export interface LevelHudOptions {
+  /** Who is speaking in the announcement banner. */
+  speaker?: string;
+  /** A boss fight: the banner sits below the boss bar. */
+  boss?: boolean;
+}
+
 /**
  * The level's own HUD: the current objective, the base's PA announcements
  * (queued, one at a time), short toasts, and the full-screen death and
@@ -21,8 +28,8 @@ export class LevelHud {
   private paAge = 0;
   private toastLeft = 0;
 
-  constructor(parent: HTMLElement, title: string) {
-    this.root = div('level-hud');
+  constructor(parent: HTMLElement, title: string, options: LevelHudOptions = {}) {
+    this.root = div(options.boss ? 'level-hud boss' : 'level-hud');
     const panel = div('level-objective-panel');
     const name = div('level-name');
     name.textContent = title;
@@ -32,7 +39,7 @@ export class LevelHud {
     this.pa = div('level-pa');
     const label = document.createElement('span');
     label.className = 'level-pa-label';
-    label.textContent = 'PA';
+    label.textContent = options.speaker ?? 'PA';
     this.paText = document.createElement('span');
     this.pa.append(label, this.paText);
     this.pa.hidden = true;
@@ -56,6 +63,13 @@ export class LevelHud {
 
   announce(text: string): void {
     this.paQueue.push(text);
+  }
+
+  /** Drops the line on screen and any still waiting, so the next one plays at once. */
+  interruptAnnouncements(): void {
+    this.paQueue.length = 0;
+    this.pa.hidden = true;
+    this.paAge = 0;
   }
 
   showToast(text: string): void {
