@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+import type { Vec2 } from '../src/core/math';
+import { HOOK_TUNING } from '../src/entities/CandyCaneHook';
+import { Enemy } from '../src/entities/Enemy';
+import { cookies } from '../src/entities/Pickup';
+import { PRESENT, makeBullet } from '../src/entities/Projectile';
+import { SANTA_TUNING } from '../src/entities/Santa';
+import { TrainingDummy } from '../src/entities/TrainingDummy';
+import type { GameEvent } from '../src/game/events';
+import { Game, type PlayerControls, SILENT_NIGHT_STUN, type ScreenTest } from '../src/game/Game';
+import { SpiritMeter } from '../src/systems/SpiritMeter';
+import { boxAt } from '../src/world/collision';
+import { type LevelGeometry, perimeter } from '../src/world/geometry';
+
+const DT = 1 / 60;
+const everywhere: ScreenTest = { isOnScreen: () => true };
+const idle: PlayerControls = { move: { x: 0, z: 0 }, aim: null, dash: false, firing: false, hook: false, special: false };
+const down: Vec2 = { x: 0, z: 1 };
+
+/** A movable enemy that does nothing, for testing weapons on things that can be pushed and pulled. */
+class Grunt extends Enemy {
+  readonly type = 'techSoldier' as const;
+  shieldBroken = false;
+  constructor(spawn: Vec2) {
+    super(spawn, 0.45, 100);
+  }
+  override breakShield(): void {
+    this.shieldBroken = true;
+  }
+  protected think(): void {}
+}
+
+function emptyLevel(extra: LevelGeometry['solids'] = []): LevelGeometry {
+  return { width: 40, depth: 40, groundColor: 0, spawn: { x: 0, z: 0 }, solids: [...perimeter(40, 40), ...extra] };
+}
+
+function run(game: Game, steps: number, controls: PlayerControls = idle, screen = everywhere): GameEvent[] {
+  const events: GameEvent[] = [];
+  for (let i = 0; i < steps; i++) {
+    game.step(DT, controls, screen);
+    events.push(...game.drainEvents());
+  }
+  return events;
+}
+
+const count = (events: GameEvent[], type: GameEvent['type']) => events.filter((e) => e.type === type).length;
+
+describe('present launcher', () => {
+  it('a present hits a dummy for direct damage plus splash, and fills spirit', () => {
+    const game = new Game(emptyLevel());
+    const dummy = new TrainingDummy({ x: 0, z: 5 });
+    game.addEnemy(dummy);
+    const events = [...run(game, 1, { ...idle, aim: down, firing: true }), ...run(game, 40)];
+    // Impact is 0.72 from the center (0.5 body + 0.22 present), so the blast edge distance is 0.22.
+    const splash = PRESENT.explosion.damage * (1 - 0.5 * (0.22 / PRESENT.explosion.radius));
+    expect(dummy.health.current).toBeCloseTo(60 - PRESENT.damage - splash, 5);
+    expect(count(events, 'explosion')).toBe(1);
+    expect(game.spirit.value).toBeCloseTo((PRESENT.damage + splash) * SpiritMeter.PER_DAMAGE, 5);
+  });
+
+  it('fires about once every 0.21 s while held', () => {
+    const game = new Game(emptyLevel());
+    const events = run(game, 60, { ...idle, aim: down, firing: true });
+    expect(count(events, 'presentFired')).toBe(5);
+  });
+
+  it('bursts against a wall', () => {
+    const game = new Game(emptyLevel([{ box: boxAt(0, 3.5, 10, 1), height: 2, color: 0, style: 'wall' }]));
+    const events = [...run(game, 1, { ...idle, aim: down, firing: true }), ...run(game, 30)];
+    const blast = events.find((e) => e.type === 'explosion');
+    expect(blast && blast.type === 'explosion' && blast.pos.z).toBeCloseTo(2.95, 5);
+  });
+
+  it('explodes when it reaches the end of its range', () => {
+    const game = new Game(emptyLevel());
+    const events = [...run(game, 1, { ...idle, aim: down, firing: true }), ...run(game, 70)];
+    const blast = events.find((e) => e.type === 'explosion');
+    expect(blast?.type).toBe('explosion');
+    if (blast?.type === 'explosion') expect(blast.pos.z).toBeCloseTo(SANTA_TUNING.radius + 0.15 + PRESENT.speed * PRESENT.life, 0);
+    expect(game.projectiles.length).toBe(0);
+  });
+
+  it('kills a dummy, which drops cookies and milk and gives kill spirit', () => {
+    const game = new Game(emptyLevel());
+    game.addEnemy(new TrainingDummy({ x: 0, z: 5 }));
+    const events = run(game, 150, { ...idle, aim: down, firing: true });
+    expect(count(events, 'enemyKilled')).toBe(1);
+    expect(game.enemies.length).toBe(0);
+    expect(game.pickups.length).toBe(1);
+    expect(game.spirit.value).toBeGreaterThanOrEqual(SpiritMeter.PER_KILL);
+  });
+});
+
+describe('candy-cane hook', () => {
+  it('latches onto an enemy, breaks its shield, stuns it and pulls it in', () => {
+    const game = new Game(emptyLevel());
+    const grunt = new Grunt({ x: 0, z: 6 });
+    game.addEnemy(grunt);
+    const events = [...run(game, 1, { ...idle, aim: down, hook: true }), ...run(game, 40)];
+    expect(count(events, 'hookLatched')).toBe(1);
+    expect(grunt.shieldBroken).toBe(true);
+    expect(grunt.stunned).toBe(true);
+    expect(grunt.health.current).toBe(100 - HOOK_TUNING.damage);
+    const stopAt = SANTA_TUNING.radius + grunt.radius + HOOK_TUNING.pullGap;
+    expect(grunt.pos.z).toBeCloseTo(stopAt, 2);
+  });
+
+  it('flies its full range when it misses, comes back, then cools down', () => {
+    const game = new Game(emptyLevel());
+    run(game, 1, { ...idle, aim: down, hook: true });
+    const states = new Set<string>();
+    let farthest = 0;
+    for (let i = 0; i < 40; i++) {
+      run(game, 1);
+      states.add(game.hook.state);
+      farthest = Math.max(farthest, game.hook.tip.z);
+    }
+    expect(farthest).toBeCloseTo(HOOK_TUNING.range, 5);
+    expect(states.has('retracting')).toBe(true);
+    expect(game.hook.state).toBe('ready');
+    expect(game.hook.ready).toBe(false);
+    run(game, Math.ceil(HOOK_TUNING.cooldown / DT) + 1);
+    expect(game.hook.ready).toBe(true);
+  });
+
+  it('stops at a wall and retracts', () => {
+    const game = new Game(emptyLevel([{ box: boxAt(0, 3.5, 10, 1), height: 2, color: 0, style: 'wall' }]));
+    run(game, 1, { ...idle, aim: down, hook: true });
+    let maxZ = 0;
+    for (let i = 0; i < 20; i++) {
+      run(game, 1);
+      maxZ = Math.max(maxZ, game.hook.tip.z);
+    }
+    expect(maxZ).toBeCloseTo(3, 5);
+  });
+
+  it('cannot be fired again while out', () => {
+    const game = new Game(emptyLevel());
+    const events = [...run(game, 1, { ...idle, aim: down, hook: true }), ...run(game, 5, { ...idle, aim: down, hook: true })];
+    expect(count(events, 'hookFired')).toBe(1);
+  });
+});
+
+describe('Silent Night', () => {
+  it('does nothing without a full meter', () => {
+    const game = new Game(emptyLevel());
+    const grunt = new Grunt({ x: 0, z: 5 });
+    game.addEnemy(grunt);
+    const events = run(game, 1, { ...idle, special: true });
+    expect(count(events, 'silentNight')).toBe(0);
+    expect(grunt.stunned).toBe(false);
+  });
+
+  it('stuns on-screen enemies, clears enemy shots, and empties the meter', () => {
+    const game = new Game(emptyLevel());
+    const near = new Grunt({ x: 0, z: 5 });
+    const far = new Grunt({ x: 15, z: 15 });
+    game.addEnemy(near);
+    game.addEnemy(far);
+    game.projectiles.push(makeBullet({ x: 5, z: 5 }, { x: 1, z: 0 }, 10, 10));
+    game.spirit.add(SpiritMeter.MAX);
+    const nearOnly: ScreenTest = { isOnScreen: (p) => Math.hypot(p.x, p.z) < 10 };
+    const events = run(game, 1, { ...idle, special: true }, nearOnly);
+    expect(count(events, 'silentNight')).toBe(1);
+    // Applied during Santa's part of the step, then ticked once by the enemy's own update.
+    expect(near.stunTimer).toBeCloseTo(SILENT_NIGHT_STUN - DT, 5);
+    expect(far.stunned).toBe(false);
+    expect(game.projectiles.filter((p) => p.team === 'enemy').length).toBe(0);
+    expect(game.spirit.value).toBe(0);
+  });
+});
+
+describe('Santa taking damage', () => {
+  it('an enemy bullet hurts Santa, then he is briefly invulnerable', () => {
+    const game = new Game(emptyLevel());
+    game.projectiles.push(makeBullet({ x: 0, z: 3 }, { x: 0, z: -1 }, 12, 15));
+    const events = run(game, 30);
+    expect(count(events, 'santaHit')).toBe(1);
+    expect(game.santa.health.current).toBe(85);
+    expect(game.santa.isInvulnerable).toBe(true);
+    game.projectiles.push(makeBullet({ x: 0, z: 2 }, { x: 0, z: -1 }, 12, 15));
+    run(game, 10);
+    expect(game.santa.health.current).toBe(85);
+  });
+
+  it('a dashing Santa lets bullets pass through', () => {
+    const game = new Game(emptyLevel());
+    game.projectiles.push(makeBullet({ x: 0, z: 1.5 }, { x: 0, z: -1 }, 30, 15));
+    run(game, 1, { ...idle, move: { x: 1, z: 0 }, dash: true });
+    run(game, 8, { ...idle, move: { x: 1, z: 0 } });
+    expect(game.santa.health.current).toBe(SANTA_TUNING.maxHealth);
+  });
+
+  it('reports death exactly once', () => {
+    const game = new Game(emptyLevel());
+    game.santa.health.damage(1000);
+    const events = run(game, 5);
+    expect(count(events, 'santaDied')).toBe(1);
+  });
+
+  it('enemy explosions hurt Santa', () => {
+    const game = new Game(emptyLevel());
+    game.explode({ x: 0, z: 1 }, { radius: 2, damage: 20 }, 'enemy');
+    expect(game.santa.health.current).toBeLessThan(SANTA_TUNING.maxHealth);
+  });
+});
+
+describe('cookies and milk', () => {
+  it('stays put while Santa is at full health and heals him once he is hurt', () => {
+    const game = new Game(emptyLevel());
+    game.pickups.push(cookies({ x: 0, z: 1 }));
+    run(game, 1);
+    expect(game.pickups.length).toBe(1);
+    game.santa.health.damage(50);
+    const events = run(game, 1);
+    expect(count(events, 'pickup')).toBe(1);
+    expect(game.pickups.length).toBe(0);
+    expect(game.santa.health.current).toBe(80);
+  });
+});
+
+describe('body separation', () => {
+  it('Santa shoves a movable enemy', () => {
+    const game = new Game(emptyLevel());
+    const grunt = new Grunt({ x: 1.5, z: 0 });
+    game.addEnemy(grunt);
+    run(game, 60, { ...idle, move: { x: 1, z: 0 } });
+    expect(grunt.pos.x).toBeGreaterThan(1.5);
+    expect(grunt.pos.x - game.santa.pos.x).toBeGreaterThanOrEqual(SANTA_TUNING.radius + grunt.radius - 1e-6);
+  });
+
+  it('an immovable dummy blocks Santa', () => {
+    const game = new Game(emptyLevel());
+    game.addEnemy(new TrainingDummy({ x: 2, z: 0 }));
+    run(game, 60, { ...idle, move: { x: 1, z: 0 } });
+    expect(game.santa.pos.x).toBeCloseTo(2 - 0.5 - SANTA_TUNING.radius, 3);
+  });
+});

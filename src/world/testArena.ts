@@ -1,4 +1,17 @@
+import type { Enemy } from '../entities/Enemy';
+import { TrainingDummy } from '../entities/TrainingDummy';
 import { type LevelGeometry, crate, fence, perimeter, wall } from './geometry';
+
+/** Positions of the training dummies; smoke tests aim at these. */
+export const TEST_DUMMY_SPOTS = [
+  { x: 2, z: 5 },
+  { x: -8, z: 2 },
+  { x: 4, z: -8 },
+] as const;
+
+export function testArenaEnemies(): Enemy[] {
+  return TEST_DUMMY_SPOTS.map((spot) => new TrainingDummy(spot));
+}
 
 /**
  * A small walled yard for testing movement and combat before real levels exist.

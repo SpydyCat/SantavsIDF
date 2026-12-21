@@ -47,4 +47,63 @@ export const scenarios = [
       await shot('movement-aim');
     },
   },
+  {
+    // Training dummies (src/world/testArena.ts): A (2, 5), B (-8, 2), C (4, -8). 60 HP each.
+    name: 'combat',
+    async run({ page, assert, waitSteps, shot }) {
+      const enemies = () => page.evaluate(() => window.__game.enemies());
+      const counts = () => page.evaluate(() => window.__game.eventCounts());
+      // The camera leans toward the aim, which shifts the world point under a still cursor,
+      // so re-aim until Santa's facing settles on the target.
+      const aimAt = async (x, z) => {
+        const wanted = Math.atan2(x - (await page.evaluate(() => window.__game.santa().x)), z - (await page.evaluate(() => window.__game.santa().z)));
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const p = await page.evaluate(([wx, wz]) => window.__game.toScreen(wx, wz), [x, z]);
+          await page.mouse.move(p.x, p.y);
+          await waitSteps(20);
+          const facing = await page.evaluate(() => window.__game.santa().facing);
+          const error = Math.abs(Math.atan2(Math.sin(facing - wanted), Math.cos(facing - wanted)));
+          if (error < 0.02) return;
+        }
+        throw new Error(`could not settle aim on (${x}, ${z})`);
+      };
+
+      assert((await enemies()).length === 3, 'the test arena should start with 3 dummies');
+
+      // Shoot dummy A until it dies.
+      await aimAt(2, 5);
+      await waitSteps(5);
+      await page.mouse.down();
+      await waitSteps(20);
+      await shot('combat-firing');
+      await page.waitForFunction(() => window.__game.enemies().length === 2, null, { timeout: 30_000, polling: 50 });
+      await page.mouse.up();
+      const afterKill = await counts();
+      assert((afterKill.presentFired ?? 0) >= 3, `expected several presents fired, got ${afterKill.presentFired}`);
+      assert((afterKill.explosion ?? 0) >= 3, `expected presents to explode, got ${afterKill.explosion}`);
+      assert(afterKill.enemyKilled === 1, `expected one kill, got ${afterKill.enemyKilled}`);
+      assert((await page.evaluate(() => window.__game.pickups())) === 1, 'the dummy should drop cookies and milk');
+      assert((await page.evaluate(() => window.__game.spirit())) > 0, 'combat should fill the Christmas Spirit meter');
+
+      // Hook dummy B (8.2 units away, inside the 9-unit range).
+      await aimAt(-8, 2);
+      await waitSteps(5);
+      await page.mouse.down({ button: 'right' });
+      await page.mouse.up({ button: 'right' });
+      await page.waitForFunction(() => (window.__game.eventCounts().hookLatched ?? 0) >= 1, null, { timeout: 10_000, polling: 16 });
+      const hooked = (await enemies()).find((e) => Math.abs(e.x + 8) < 0.01 && Math.abs(e.z - 2) < 0.01);
+      assert(hooked && hooked.stunned, 'the hooked dummy should be stunned (dummies are immovable, so it stays put)');
+      await shot('combat-hook');
+
+      // Silent Night.
+      await page.evaluate(() => window.__game.fillSpirit());
+      await waitSteps(80); // let the hook stun wear off
+      await page.keyboard.press('KeyQ');
+      await page.waitForFunction(() => (window.__game.eventCounts().silentNight ?? 0) === 1, null, { timeout: 10_000, polling: 16 });
+      const stunned = (await enemies()).filter((e) => e.stunned);
+      assert(stunned.length >= 1, 'Silent Night should stun the dummies on screen');
+      assert((await page.evaluate(() => window.__game.spirit())) === 0, 'Silent Night should empty the meter');
+      await shot('combat-silent-night');
+    },
+  },
 ];

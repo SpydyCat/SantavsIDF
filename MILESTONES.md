@@ -65,14 +65,14 @@ The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Gam
 
 **How:** a small `Health` model shared by everything that can be hurt; a projectile system for presents and enemy shots; area damage with falloff for present explosions; a hit flash on the view.
 
-- [ ] Present launcher: wrapped-present projectiles that explode on contact (small area damage)
-- [ ] Candy-cane hook: fires, latches onto an enemy, pulls it in, stuns it, breaks shields
-- [ ] Christmas Spirit meter: fills from damage dealt and kills
-- [ ] Silent Night: spends a full meter to stun every on-screen enemy and clear enemy shots
-- [ ] Cookies-and-milk health pickups
-- [ ] Training-dummy enemy
-- [ ] Unit tests: damage and falloff, meter, hook, pickups
-- [ ] Smoke: fire at a dummy until it dies
+- [x] Present launcher: wrapped-present projectiles that explode on contact (small area damage)
+- [x] Candy-cane hook: fires, latches onto an enemy, pulls it in, stuns it, breaks shields
+- [x] Christmas Spirit meter: fills from damage dealt and kills
+- [x] Silent Night: spends a full meter to stun every on-screen enemy and clear enemy shots
+- [x] Cookies-and-milk health pickups
+- [x] Training-dummy enemy
+- [x] Unit tests: damage and falloff, meter, hook, pickups
+- [x] Smoke: fire at a dummy until it dies
 
 ## M4: Assets and art pass
 

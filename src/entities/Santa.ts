@@ -1,5 +1,8 @@
 import { type Vec2, angleOf, clampLength, fromAngle, length, scale, sub } from '../core/math';
 import { type Box, moveCircle } from '../world/collision';
+import { Health } from './Health';
+import { type Hit, type HitOutcome, NO_EFFECT } from './hits';
+import { PresentLauncher } from './PresentLauncher';
 
 export const SANTA_TUNING = {
   radius: 0.45,
@@ -14,6 +17,9 @@ export const SANTA_TUNING = {
   dashCooldown: 0.75,
   /** A dash pressed this long before the cooldown ends still fires when it ends. */
   dashBuffer: 0.12,
+  maxHealth: 100,
+  /** Invulnerability after taking a hit, so one burst cannot shred Santa. */
+  hurtInvulnerability: 0.6,
 } as const;
 
 /** What the player is asking Santa to do this step. */
@@ -32,6 +38,10 @@ export class Santa {
   /** Heading in radians (see `angleOf`). */
   facing = 0;
   readonly radius = SANTA_TUNING.radius;
+  readonly health = new Health(SANTA_TUNING.maxHealth);
+  readonly launcher = new PresentLauncher();
+  /** True only on the step a dash started (for sound and effects). */
+  justDashed = false;
 
   private dashTimer = 0;
   private invulnerableTimer = 0;
@@ -42,6 +52,10 @@ export class Santa {
   constructor(spawn: Vec2) {
     this.pos = { x: spawn.x, z: spawn.z };
     this.prevPos = { x: spawn.x, z: spawn.z };
+  }
+
+  get alive(): boolean {
+    return !this.health.dead;
   }
 
   get isDashing(): boolean {
@@ -57,9 +71,22 @@ export class Santa {
     return this.dashCooldownTimer / SANTA_TUNING.dashCooldown;
   }
 
+  receiveHit(hit: Hit): HitOutcome {
+    if (!this.alive || this.isInvulnerable) return NO_EFFECT;
+    const dealt = this.health.damage(hit.damage);
+    this.invulnerableTimer = Math.max(this.invulnerableTimer, SANTA_TUNING.hurtInvulnerability);
+    return { dealt, blocked: false };
+  }
+
   update(dt: number, controls: SantaControls, solids: readonly Box[]): void {
     this.prevPos = this.pos;
+    this.justDashed = false;
     this.tickTimers(dt);
+    this.launcher.update(dt);
+    if (!this.alive) {
+      this.vel = { x: 0, z: 0 };
+      return;
+    }
 
     // Facing first: a dash from standing still goes the way Santa is facing this step.
     if (controls.aim && length(controls.aim) > 0) this.facing = angleOf(controls.aim);
@@ -91,9 +118,10 @@ export class Santa {
   private startDash(move: Vec2): void {
     this.dashDir = length(move) > 0.1 ? scale(move, 1 / length(move)) : fromAngle(this.facing);
     this.dashTimer = SANTA_TUNING.dashDuration;
-    this.invulnerableTimer = SANTA_TUNING.dashInvulnerability;
+    this.invulnerableTimer = Math.max(this.invulnerableTimer, SANTA_TUNING.dashInvulnerability);
     this.dashCooldownTimer = SANTA_TUNING.dashCooldown;
     this.dashBufferTimer = 0;
+    this.justDashed = true;
   }
 
   private tickTimers(dt: number): void {
