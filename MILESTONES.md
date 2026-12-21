@@ -41,13 +41,13 @@ The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Gam
 
 **How:** `package.json` scripts (`dev`, `build`, `typecheck`, `test`, `smoke`), strict `tsconfig.json`, `vite.config.ts` serving `Assets/` as the public folder with a relative base path so the build runs from any host. `index.html` holds the canvas and a DOM overlay root for UI.
 
-- [ ] `src/core/Loop.ts`: fixed-timestep accumulator with a frame-time clamp (no spiral of death)
-- [ ] `src/render/toon.ts`: 3-band gradient map and a toon material factory
-- [ ] `src/render/Renderer.ts`: WebGLRenderer, outline pass (inverted-hull `OutlineEffect`), resize handling
-- [ ] `src/render/CameraRig.ts`: fixed-angle 3/4 perspective camera, smooth follow with aim lead, guaranteed minimum visible ground area for any aspect ratio, `isOnScreen(point, margin)`
-- [ ] Test scene: ground and a few toon-shaded, outlined objects
-- [ ] `scripts/smoke.mjs`: headless Chrome boot, console-error check, screenshot
-- [ ] Unit tests: loop accumulator, `isOnScreen`
+- [x] `src/core/Loop.ts`: fixed-timestep accumulator with a frame-time clamp (no spiral of death)
+- [x] `src/render/toon.ts`: 3-band gradient map and a toon material factory
+- [x] `src/render/Renderer.ts`: WebGLRenderer, outline pass (inverted-hull `OutlineEffect`), resize handling
+- [x] `src/render/CameraRig.ts`: fixed-angle 3/4 perspective camera, smooth follow with aim lead, guaranteed minimum visible ground area for any aspect ratio, `isOnScreen(point, margin)`
+- [x] Test scene: ground and a few toon-shaded, outlined objects
+- [x] `scripts/smoke.mjs`: headless Chrome boot, console-error check, screenshot
+- [x] Unit tests: loop accumulator, `isOnScreen`
 
 ## M2: Input and movement
 

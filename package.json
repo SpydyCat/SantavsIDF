@@ -1,0 +1,32 @@
+{
+  "name": "santa-vs-the-idf",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Santa VS the IDF: a 3/4 top-down satirical action shooter.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/vitest.mjs run",
+    "test:watch": "node scripts/vitest.mjs",
+    "smoke": "vite build && node scripts/smoke.mjs",
+    "check": "npm run typecheck && npm test && npm run smoke"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "playwright-core": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
