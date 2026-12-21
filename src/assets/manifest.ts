@@ -41,6 +41,11 @@ export const MODELS = {
   containerGreen: { path: 'Models/quaternius/container-green.glb', fit: 'height', size: 2.6 },
   techSoldier: { path: 'Models/quaternius/character-soldier.glb', fit: 'height', size: 1.8 },
   shieldOperator: { path: 'Models/quaternius/swat.glb', fit: 'height', size: 1.9 },
+  empCanister: { path: 'Models/quaternius/battery.glb', fit: 'height', size: 1.1 },
+  jammer: { path: 'Models/quaternius/roof-antenna.glb', fit: 'height', size: 2.6 },
+
+  // Kenney "Wireless Machine", CC0 (Poly Pizza).
+  relay: { path: 'Models/kenney-polypizza/wireless-machine.glb', fit: 'height', size: 1.3 },
 
   // "Police Shield" by CreativeTrio, CC0 (Poly Pizza). Its lettering is replaced with a flat tint at runtime.
   riotShield: { path: 'Models/creativetrio/riot-shield.glb', fit: 'height', size: 1.3, pitch: Math.PI / 2 },

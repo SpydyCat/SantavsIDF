@@ -2,7 +2,8 @@ import type { Vec2 } from '../core/math';
 
 export type Team = 'santa' | 'enemy';
 
-export type HitKind = 'present' | 'explosion' | 'bullet' | 'hook' | 'melee';
+/** 'emp' is an EMP pulse: no damage to most things, but it fries electronics (drones, shields). */
+export type HitKind = 'present' | 'explosion' | 'bullet' | 'hook' | 'melee' | 'emp';
 
 export interface Hit {
   kind: HitKind;

@@ -24,6 +24,8 @@ export interface ArenaDebugHook extends BaseDebugHook {
     /** 0 when a dash is ready; above 0 for the cooldown after a dash. */
     dashCooldown: number;
     hp: number;
+    /** Hit by an EMP: presents fizzle and spray. */
+    scrambled: boolean;
   };
   enemies(): {
     id: number;
@@ -36,12 +38,27 @@ export interface ArenaDebugHook extends BaseDebugHook {
     /** AI state ("windup", "advance", ...); empty for enemies without one. */
     state: string;
   }[];
+  devices(): {
+    id: number;
+    kind: string;
+    x: number;
+    z: number;
+    /** 0 → 1 while a pulse is charging. */
+    charge: number;
+    /** Relay state ("active", "overloading", "sabotaged"); empty for other devices. */
+    state: string;
+  }[];
+  /** True while the HUD offers to sabotage a relay. */
+  interactPrompt(): boolean;
+  /** The source of every EMP pulse since boot, in order ("empCanister", "relay", "jammer"). */
+  empPulses(): string[];
   pickups(): number;
   /** Telegraphed blasts waiting to go off. */
   blasts(): number;
   /**
-   * Enemy windups and attacks that started while the enemy was off screen,
-   * checked against the camera independently of the AI. Must stay 0.
+   * Enemy windups and attacks (and jammer pulses) that started while their
+   * source was off screen, checked against the camera independently of the
+   * AI. Must stay 0.
    */
   offscreenAttacks(): number;
   /** Off-screen threat arrows showing right now. */

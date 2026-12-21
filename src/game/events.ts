@@ -1,4 +1,5 @@
 import type { Vec2 } from '../core/math';
+import type { DeviceKind } from '../entities/devices';
 import type { EnemyType } from '../entities/Enemy';
 import type { PickupKind } from '../entities/Pickup';
 
@@ -8,6 +9,8 @@ import type { PickupKind } from '../entities/Pickup';
  */
 export type GameEvent =
   | { type: 'presentFired'; pos: Vec2 }
+  /** A scrambled launcher's present that never made it out. */
+  | { type: 'presentFizzled'; pos: Vec2 }
   | { type: 'explosion'; pos: Vec2; radius: number }
   | { type: 'enemyHit'; enemyId: number; pos: Vec2; blocked: boolean }
   | { type: 'enemyKilled'; enemyId: number; enemyType: EnemyType; pos: Vec2 }
@@ -20,4 +23,8 @@ export type GameEvent =
   | { type: 'pickup'; kind: PickupKind; pos: Vec2 }
   | { type: 'silentNight'; pos: Vec2 }
   | { type: 'hookFired' }
-  | { type: 'hookLatched'; pos: Vec2 };
+  | { type: 'hookLatched'; pos: Vec2 }
+  | { type: 'empPulse'; pos: Vec2; radius: number; source: DeviceKind }
+  | { type: 'santaScrambled' }
+  | { type: 'relaySabotaged'; deviceId: number; pos: Vec2 }
+  | { type: 'deviceDestroyed'; deviceId: number; kind: DeviceKind; pos: Vec2 };

@@ -1,6 +1,6 @@
 import { createEngine } from './app/Engine';
 import { ALL_MODEL_KEYS } from './assets/manifest';
-import { startArena } from './sandbox/arena';
+import { ARENA_VARIANTS, type ArenaVariant, startArena } from './sandbox/arena';
 import { startGallery } from './sandbox/gallery';
 import { LoadingScreen } from './ui/LoadingScreen';
 
@@ -21,7 +21,11 @@ async function boot(): Promise<void> {
 
   const sandbox = new URLSearchParams(window.location.search).get('sandbox');
   if (sandbox === 'gallery') startGallery(engine);
-  else startArena(engine, sandbox === 'encounter' ? 'encounter' : 'dummies');
+  else startArena(engine, isArenaVariant(sandbox) ? sandbox : 'dummies');
+}
+
+function isArenaVariant(name: string | null): name is ArenaVariant {
+  return ARENA_VARIANTS.some((variant) => variant === name);
 }
 
 boot().catch((err: unknown) => {

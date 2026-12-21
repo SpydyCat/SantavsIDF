@@ -11,7 +11,15 @@ import { boxAt, hasLineOfSight } from '../src/world/collision';
 import { type LevelGeometry, type Solid, perimeter } from '../src/world/geometry';
 
 const DT = 1 / 60;
-const idle: PlayerControls = { move: { x: 0, z: 0 }, aim: null, dash: false, firing: false, hook: false, special: false };
+const idle: PlayerControls = {
+  move: { x: 0, z: 0 },
+  aim: null,
+  dash: false,
+  firing: false,
+  hook: false,
+  special: false,
+  interact: false,
+};
 const UP_FACING = Math.PI; // facing -Z, toward Santa at the origin from +Z
 
 /** A screen test the test can switch on and off. */

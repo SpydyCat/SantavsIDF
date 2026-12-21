@@ -1,14 +1,16 @@
-import { type Vec2, add, distance, fromAngle, length, normalize, scale, sub } from '../core/math';
-import { type Rng, seededRng } from '../core/random';
+import { type Vec2, add, distance, fromAngle, length, normalize, rotate, scale, sub } from '../core/math';
+import { type Rng, range, seededRng } from '../core/random';
 import { BARK_CHANCE, BARKS, type BarkKind, type BarkSpeaker } from '../content/barks';
 import { type Blast, type BlastSpec, makeBlast } from '../entities/Blast';
 import { CandyCaneHook } from '../entities/CandyCaneHook';
+import { type Device, type DeviceKind, type DeviceWorld, Relay } from '../entities/devices';
 import type { Bounds, Enemy, EnemyType, EnemyWorld } from '../entities/Enemy';
 import { type Hit, type HitOutcome, NO_EFFECT, type Team } from '../entities/hits';
 import { type Pickup, cookies } from '../entities/Pickup';
 import { type Explosive, PRESENT, type Projectile, makePresent } from '../entities/Projectile';
 import { Santa, type SantaControls } from '../entities/Santa';
 import { explosionDamage } from '../systems/combat';
+import { EMP, EmpPulse } from '../systems/Emp';
 import { stepProjectile } from '../systems/projectiles';
 import { SpiritMeter } from '../systems/SpiritMeter';
 import { type Box, hasLineOfSight, raycastBoxes, resolveCircle } from '../world/collision';
@@ -21,6 +23,8 @@ export interface PlayerControls extends SantaControls {
   firing: boolean;
   hook: boolean;
   special: boolean;
+  /** Pressed this step: sabotage the relay in reach. */
+  interact: boolean;
 }
 
 /** The camera's answer to "is this point, at this height, on screen?" (see CameraRig.isOnScreen). */
@@ -51,6 +55,10 @@ export class Game {
   pickups: Pickup[] = [];
   /** Telegraphed enemy area attacks waiting to go off. */
   blasts: Blast[] = [];
+  /** EMP canisters, jammer pylons and relays. */
+  devices: Device[] = [];
+  /** EMP pulses still spreading. */
+  pulses: EmpPulse[] = [];
   /** Simulated seconds since the game started. */
   time = 0;
   private events: GameEvent[] = [];
@@ -72,6 +80,10 @@ export class Game {
 
   addEnemy(enemy: Enemy): void {
     this.enemies.push(enemy);
+  }
+
+  addDevice(device: Device): void {
+    this.devices.push(device);
   }
 
   /** Returns and clears the events produced since the last call. */
@@ -97,6 +109,7 @@ export class Game {
       if (controls.firing && santa.launcher.trigger()) this.firePresent(aim);
       if (controls.hook && this.hook.fire(santa.pos, aim)) this.emit({ type: 'hookFired' });
       if (controls.special) this.trySilentNight(screen);
+      if (controls.interact) this.tryInteract();
     }
     this.hook.update(dt, this);
 
@@ -108,9 +121,13 @@ export class Game {
     for (const p of this.projectiles) stepProjectile(p, dt, this);
     this.projectiles = this.projectiles.filter((p) => p.alive);
     this.stepBlasts(dt);
+    const deviceWorld = this.deviceWorld(screen);
+    for (const device of this.devices) device.tick(dt, deviceWorld);
+    this.stepPulses(dt);
 
     this.collectPickups();
     this.enemies = this.enemies.filter((e) => e.alive);
+    this.devices = this.devices.filter((d) => d.alive);
 
     if (!santa.alive && !this.santaDeathReported) {
       this.santaDeathReported = true;
@@ -127,6 +144,12 @@ export class Game {
     if (!enemy.alive) this.onEnemyKilled(enemy);
     else if (outcome.dealt > 0) this.bark(enemy, 'hurt');
     return outcome;
+  }
+
+  hitDevice(device: Device, hit: Hit): void {
+    if (!device.alive) return;
+    device.receiveHit(hit);
+    if (!device.alive) this.emit({ type: 'deviceDestroyed', deviceId: device.id, kind: device.kind, pos: { ...device.pos } });
   }
 
   hitSanta(hit: Hit): HitOutcome {
@@ -155,6 +178,20 @@ export class Game {
     this.blasts.push(makeBlast(spec));
   }
 
+  emitPulse(origin: Vec2, radius: number, source: DeviceKind): void {
+    this.pulses.push(new EmpPulse({ ...origin }, radius));
+    this.emit({ type: 'empPulse', pos: { ...origin }, radius, source });
+  }
+
+  /** The relay Santa could sabotage right now, if any (for the HUD prompt). */
+  interactTarget(): Relay | null {
+    if (!this.santa.alive) return null;
+    for (const device of this.devices) {
+      if (device instanceof Relay && device.inReach(this.santa.pos, this.santa.radius)) return device;
+    }
+    return null;
+  }
+
   explode(pos: Vec2, explosive: Explosive, team: Team): void {
     this.emit({ type: 'explosion', pos: { ...pos }, radius: explosive.radius });
     if (team === 'santa') {
@@ -163,16 +200,27 @@ export class Game {
         const damage = explosionDamage(distance(enemy.pos, pos) - enemy.radius, explosive.radius, explosive.damage);
         if (damage > 0) this.hitEnemy(enemy, { kind: 'explosion', damage, from: pos });
       }
+      for (const device of this.devices) {
+        if (!device.alive || !device.shootable) continue;
+        const damage = explosionDamage(distance(device.pos, pos) - device.radius, explosive.radius, explosive.damage);
+        if (damage > 0) this.hitDevice(device, { kind: 'explosion', damage, from: pos });
+      }
     } else {
       const damage = explosionDamage(distance(this.santa.pos, pos) - this.santa.radius, explosive.radius, explosive.damage);
       if (damage > 0) this.hitSanta({ kind: 'explosion', damage, from: pos });
     }
   }
 
-  private firePresent(dir: Vec2): void {
+  private firePresent(aim: Vec2): void {
     const santa = this.santa;
+    // A scrambled launcher sprays, and some presents never make it out.
+    const dir = santa.scrambled ? rotate(aim, range(this.rng, -EMP.santaSpread, EMP.santaSpread)) : aim;
     const muzzle = add(santa.pos, scale(dir, santa.radius + 0.15));
     this.emit({ type: 'presentFired', pos: muzzle });
+    if (santa.scrambled && this.rng() < EMP.santaFizzleChance) {
+      this.emit({ type: 'presentFizzled', pos: muzzle });
+      return;
+    }
     // Hugging a wall and firing into it: the present bursts against the wall.
     const blocked = raycastBoxes(santa.pos, muzzle, this.solids, (b) => b.blocksShots);
     if (blocked) {
@@ -190,6 +238,34 @@ export class Game {
     this.projectiles = this.projectiles.filter((p) => p.team !== 'enemy');
     this.blasts = [];
     this.emit({ type: 'silentNight', pos: { ...this.santa.pos } });
+  }
+
+  private tryInteract(): void {
+    const relay = this.interactTarget();
+    if (!relay) return;
+    relay.sabotage();
+    this.emit({ type: 'relaySabotaged', deviceId: relay.id, pos: { ...relay.pos } });
+  }
+
+  /** Spreads each pulse and scrambles whatever it reaches: Santa, enemies (a zero-damage 'emp' hit) and devices. */
+  private stepPulses(dt: number): void {
+    const santa = this.santa;
+    for (const pulse of this.pulses) {
+      pulse.age += dt;
+      if (santa.alive && pulse.touches(santa, santa.pos, santa.radius)) {
+        santa.scramble(EMP.scrambleTime);
+        this.emit({ type: 'santaScrambled' });
+      }
+      for (const enemy of this.enemies) {
+        if (!enemy.alive || !pulse.touches(enemy, enemy.pos, enemy.radius)) continue;
+        enemy.scramble(EMP.scrambleTime);
+        this.hitEnemy(enemy, { kind: 'emp', damage: 0, from: pulse.origin });
+      }
+      for (const device of this.devices) {
+        if (device.alive && pulse.touches(device, device.pos, device.radius)) device.onPulse();
+      }
+    }
+    this.pulses = this.pulses.filter((p) => !p.done);
   }
 
   private stepBlasts(dt: number): void {
@@ -228,6 +304,13 @@ export class Game {
    */
   private separateBodies(): void {
     const santa = this.santa;
+    for (const device of this.devices) {
+      if (!device.alive) continue;
+      santa.pos = this.pushOut(santa.pos, santa.radius, device);
+      for (const enemy of this.enemies) {
+        if (enemy.alive && !enemy.flying) enemy.pos = this.pushOut(enemy.pos, enemy.radius, device);
+      }
+    }
     for (const enemy of this.enemies) {
       if (!enemy.alive || enemy.flying) continue;
       const push = overlapPush(santa.pos, santa.radius, enemy.pos, enemy.radius);
@@ -251,6 +334,19 @@ export class Game {
         b.pos = b.flying ? add(b.pos, scale(push, 1 - aShare)) : resolveCircle(add(b.pos, scale(push, 1 - aShare)), b.radius, this.solids);
       }
     }
+  }
+
+  /** Moves a body out of a device it overlaps (devices never move). */
+  private pushOut(pos: Vec2, radius: number, device: Device): Vec2 {
+    const push = overlapPush(device.pos, device.radius, pos, radius);
+    return push ? resolveCircle(add(pos, push), radius, this.solids) : pos;
+  }
+
+  private deviceWorld(screen: ScreenTest): DeviceWorld {
+    return {
+      isOnScreen: (p, height) => screen.isOnScreen(p, height),
+      emitPulse: (origin, radius, source) => this.emitPulse(origin, radius, source),
+    };
   }
 
   private enemyWorld(screen: ScreenTest): EnemyWorld {

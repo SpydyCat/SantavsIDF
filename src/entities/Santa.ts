@@ -52,6 +52,7 @@ export class Santa {
   private dashDir: Vec2 = { x: 0, z: 1 };
   private knockback: Vec2 = { x: 0, z: 0 };
   private knockbackTimer = 0;
+  private scrambleTimer = 0;
 
   constructor(spawn: Vec2) {
     this.pos = { x: spawn.x, z: spawn.z };
@@ -68,6 +69,15 @@ export class Santa {
 
   get isInvulnerable(): boolean {
     return this.invulnerableTimer > 0;
+  }
+
+  /** Caught by an EMP pulse: the present launcher misfires until it wears off. */
+  get scrambled(): boolean {
+    return this.scrambleTimer > 0;
+  }
+
+  scramble(seconds: number): void {
+    this.scrambleTimer = Math.max(this.scrambleTimer, seconds);
   }
 
   /** 0 when a dash is available, rising to 1 right after dashing. For the HUD. */
@@ -144,5 +154,6 @@ export class Santa {
     this.dashCooldownTimer = Math.max(0, this.dashCooldownTimer - dt);
     this.dashBufferTimer = Math.max(0, this.dashBufferTimer - dt);
     this.knockbackTimer = Math.max(0, this.knockbackTimer - dt);
+    this.scrambleTimer = Math.max(0, this.scrambleTimer - dt);
   }
 }

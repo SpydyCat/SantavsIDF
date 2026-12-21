@@ -60,6 +60,8 @@ export abstract class Enemy {
   readonly health: Health;
   stunTimer = 0;
   flashTimer = 0;
+  /** Seconds left of the EMP's Scrambled status. */
+  scrambleTimer = 0;
   /** Chance of dropping cookies and milk on death. */
   dropChance = 0.2;
   /** Immovable enemies are not shoved by Santa or pulled in by the hook. */
@@ -92,6 +94,10 @@ export abstract class Enemy {
     return this.stunTimer > 0;
   }
 
+  get scrambled(): boolean {
+    return this.scrambleTimer > 0;
+  }
+
   receiveHit(hit: Hit): HitOutcome {
     if (!this.alive) return NO_EFFECT;
     const dealt = this.health.damage(hit.damage);
@@ -112,6 +118,11 @@ export abstract class Enemy {
     this.interrupt();
   }
 
+  /** Caught by an EMP pulse. What that does depends on the enemy's electronics. */
+  scramble(seconds: number): void {
+    this.scrambleTimer = Math.max(this.scrambleTimer, seconds);
+  }
+
   /** The candy-cane hook breaks shields. Enemies without one ignore it. */
   breakShield(): void {}
 
@@ -120,6 +131,7 @@ export abstract class Enemy {
     this.prevPos = this.pos;
     this.stunTimer = Math.max(0, this.stunTimer - dt);
     this.flashTimer = Math.max(0, this.flashTimer - dt);
+    this.scrambleTimer = Math.max(0, this.scrambleTimer - dt);
     if (this.alive && !this.stunned) {
       if (this.alertPending) this.onAlerted(world);
       this.think(dt, world);

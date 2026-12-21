@@ -39,6 +39,7 @@ Until the real level flow exists, the game boots into test screens chosen with a
 
 - *(none)*: the test yard with training dummies, for trying the weapons
 - `?sandbox=encounter`: the test yard with the EMP level's enemy squad (Tech Soldiers, a Shield Operator, a Drone)
+- `?sandbox=emp`: EMP devices: canisters to shoot next to a Shield Operator and a Drone, a relay to sabotage (E / X), and a jammer pylon in the far corner
 - `?sandbox=gallery`: every 3D model on a grid with its size and facing (`&filter=crate` narrows it down)
 
 ## Layout

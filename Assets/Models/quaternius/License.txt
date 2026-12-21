@@ -9,3 +9,5 @@ barrier-single.glb   https://poly.pizza/m/wCUxgt2jSP
 container-green.glb  https://poly.pizza/m/h5RUr3vlcS
 character-soldier.glb https://poly.pizza/m/PpLF4rt4ah
 swat.glb             https://poly.pizza/m/Btfn3G5Xv4
+battery.glb          https://poly.pizza/m/OOvs45iGQg
+roof-antenna.glb     https://poly.pizza/m/Fbdg52kqJ6

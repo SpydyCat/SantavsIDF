@@ -1,6 +1,7 @@
 import { type Vec2, add, angleOf, clamp, damp, distance, length, lerpVec, normalize, rotate, scale, sub } from '../core/math';
 import { range } from '../core/random';
 import { Enemy, type EnemyWorld } from './Enemy';
+import type { Hit, HitOutcome } from './hits';
 
 export const DRONE = {
   radius: 0.4,
@@ -40,6 +41,12 @@ export class Drone extends Enemy {
     this.flying = true;
     this.screenHeight = DRONE.altitude;
     this.dropChance = 0.15;
+  }
+
+  /** An EMP pulse fries the drone's electronics: it drops out of the sky. */
+  override receiveHit(hit: Hit): HitOutcome {
+    if (hit.kind === 'emp') return super.receiveHit({ ...hit, damage: this.health.current });
+    return super.receiveHit(hit);
   }
 
   protected think(dt: number, world: EnemyWorld): void {

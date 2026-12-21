@@ -23,6 +23,10 @@ export const TECH_SOLDIER = {
   burstInterval: 0.11,
   /** Random spread of each bullet, radians either side. */
   spread: 0.045,
+  /** Scrambled by an EMP: the laser sight swings this far either side, this fast, and bullets spray. */
+  scrambledWobble: 0.35,
+  scrambledWobbleRate: 11,
+  scrambledSpread: 0.25,
   bulletSpeed: 14,
   bulletDamage: 7,
   cooldownMin: 1.1,
@@ -36,8 +40,11 @@ export type TechSoldierState = 'idle' | 'chase' | 'windup' | 'burst' | 'cooldown
 export class TechSoldier extends Enemy {
   readonly type = 'techSoldier' as const;
   state: TechSoldierState = 'idle';
-  /** Unit aim of the laser sight and the burst. */
+  /** Unit aim of the laser sight and the burst (includes any EMP wobble). */
   aim: Vec2 = { x: 0, z: 1 };
+  /** Where the soldier means to aim: at Santa while tracking, then held when locked. */
+  private intendedAim: Vec2 = { x: 0, z: 1 };
+  private wobblePhase = 0;
   /** Where the laser sight stops: on Santa, on the first wall, or at its full length. */
   laserEnd: Vec2 = { x: 0, z: 0 };
   private stateTimer = 0;
@@ -49,6 +56,7 @@ export class TechSoldier extends Enemy {
     super(spawn, TECH_SOLDIER.radius, TECH_SOLDIER.health);
     this.facing = facing;
     this.aim = fromAngle(facing);
+    this.intendedAim = this.aim;
   }
 
   /** 0 → 1 over the windup, for the laser's look. */
@@ -73,7 +81,7 @@ export class TechSoldier extends Enemy {
         if (this.canStartWindup(world)) this.startWindup(world);
         break;
       case 'windup':
-        this.windup(world);
+        this.windup(dt, world);
         break;
       case 'burst':
         this.burst(world);
@@ -103,14 +111,16 @@ export class TechSoldier extends Enemy {
     this.state = 'windup';
     this.stateTimer = TECH_SOLDIER.windup;
     this.aimAt(world.santa.pos);
+    this.applyWobble(0);
     this.updateLaser(world);
     this.announce(world, 'windup');
     world.bark(this, 'windup');
   }
 
-  private windup(world: EnemyWorld): void {
+  private windup(dt: number, world: EnemyWorld): void {
     if (!this.onScreen(world)) return this.enterCooldown(0.4);
     if (!this.aimLocked) this.aimAt(world.santa.pos);
+    this.applyWobble(dt);
     this.updateLaser(world);
     if (this.stateTimer <= 0) {
       this.state = 'burst';
@@ -123,7 +133,8 @@ export class TechSoldier extends Enemy {
     if (this.stateTimer > 0) return;
     // A burst stops the moment the shooter leaves the screen.
     if (!this.onScreen(world)) return this.enterCooldown(this.randomCooldown(world));
-    const dir = rotate(this.aim, range(world.rng, -TECH_SOLDIER.spread, TECH_SOLDIER.spread));
+    const spread = this.scrambled ? TECH_SOLDIER.scrambledSpread : TECH_SOLDIER.spread;
+    const dir = rotate(this.aim, range(world.rng, -spread, spread));
     const muzzle = add(this.pos, scale(this.aim, this.radius + 0.25));
     world.fire(makeBullet(muzzle, dir, TECH_SOLDIER.bulletSpeed, TECH_SOLDIER.bulletDamage));
     this.announce(world, 'strike');
@@ -145,7 +156,14 @@ export class TechSoldier extends Enemy {
   private aimAt(target: Vec2): void {
     const offset = sub(target, this.pos);
     if (offset.x === 0 && offset.z === 0) return;
-    this.aim = normalize(offset);
+    this.intendedAim = normalize(offset);
+  }
+
+  /** A scrambled laser sight swings back and forth around where the soldier means to aim. */
+  private applyWobble(dt: number): void {
+    this.wobblePhase += dt * TECH_SOLDIER.scrambledWobbleRate;
+    const wobble = this.scrambled ? Math.sin(this.wobblePhase) * TECH_SOLDIER.scrambledWobble : 0;
+    this.aim = rotate(this.intendedAim, wobble);
     this.facing = angleOf(this.aim);
   }
 

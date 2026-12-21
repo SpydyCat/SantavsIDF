@@ -1,4 +1,5 @@
 import { angleOf } from '../core/math';
+import { type Device, EmpCanister, JammerPylon, Relay } from '../entities/devices';
 import { Drone } from '../entities/Drone';
 import type { Enemy } from '../entities/Enemy';
 import { ShieldOperator } from '../entities/ShieldOperator';
@@ -31,6 +32,35 @@ export function testEncounterEnemies(): Enemy[] {
   ];
   for (const enemy of squad) enemy.alert();
   return squad;
+}
+
+/** Where the EMP sandbox puts its devices; smoke tests walk to and aim at these. */
+export const TEST_EMP_SPOTS = {
+  canister: { x: 3, z: 5 },
+  /** Close enough to the first canister to be set off by its pulse. */
+  chainedCanister: { x: 6.5, z: 7 },
+  relay: { x: -9, z: 0 },
+  /** Off screen from the spawn, so it stays quiet until Santa goes near it. */
+  jammer: { x: 16, z: -13 },
+} as const;
+
+/**
+ * The EMP sandbox (?sandbox=emp): a Shield Operator and a Drone standing by a
+ * pair of EMP canisters, a relay to sabotage and a jammer pylon.
+ */
+export function testEmpSetup(): { enemies: Enemy[]; devices: Device[] } {
+  const spots = TEST_EMP_SPOTS;
+  return {
+    // Both close in on Santa from about 30° either side of the canister, so they stay
+    // inside its pulse without wandering into the line of fire.
+    enemies: [new ShieldOperator({ x: 6, z: 3.5 }, angleOf({ x: -6, z: -3.5 })), new Drone({ x: -0.5, z: 6.5 })],
+    devices: [
+      new EmpCanister(spots.canister),
+      new EmpCanister(spots.chainedCanister),
+      new Relay(spots.relay),
+      new JammerPylon(spots.jammer),
+    ],
+  };
 }
 
 /**

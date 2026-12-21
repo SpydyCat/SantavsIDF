@@ -1,4 +1,5 @@
 import { type Vec2, add, lerpVec, normalize, scale } from '../core/math';
+import type { Device } from '../entities/devices';
 import type { Enemy } from '../entities/Enemy';
 import type { Hit, HitOutcome, Team } from '../entities/hits';
 import type { Explosive, Projectile } from '../entities/Projectile';
@@ -9,8 +10,10 @@ import { segmentCircleT } from './combat';
 export interface ProjectileWorld {
   readonly solids: readonly Box[];
   readonly enemies: readonly Enemy[];
+  readonly devices: readonly Device[];
   readonly santa: Santa;
   hitEnemy(enemy: Enemy, hit: Hit): HitOutcome;
+  hitDevice(device: Device, hit: Hit): void;
   hitSanta(hit: Hit): void;
   explode(pos: Vec2, explosive: Explosive, team: Team): void;
 }
@@ -32,8 +35,10 @@ export function stepProjectile(p: Projectile, dt: number, world: ProjectileWorld
   if (target) {
     const impact = lerpVec(p.pos, next, target.t);
     const from = add(impact, scale(normalize(p.vel), -1));
-    if (target.enemy) world.hitEnemy(target.enemy, { kind: hitKindOf(p), damage: p.damage, from });
-    else world.hitSanta({ kind: hitKindOf(p), damage: p.damage, from });
+    const hit: Hit = { kind: hitKindOf(p), damage: p.damage, from };
+    if (target.enemy) world.hitEnemy(target.enemy, hit);
+    else if (target.device) world.hitDevice(target.device, hit);
+    else world.hitSanta(hit);
     detonate(p, impact, world);
     return;
   }
@@ -57,24 +62,30 @@ function detonate(p: Projectile, at: Vec2, world: ProjectileWorld): void {
   if (p.explosive) world.explode(at, p.explosive, p.team);
 }
 
-/** Nearest body on the projectile's path this step, before any wall. Dashing Santa lets enemy shots pass through. */
-function firstTarget(
-  p: Projectile,
-  next: Vec2,
-  maxT: number,
-  world: ProjectileWorld,
-): { t: number; enemy: Enemy | null } | null {
+interface Target {
+  t: number;
+  enemy?: Enemy;
+  device?: Device;
+}
+
+/**
+ * Nearest body on the projectile's path this step, before any wall. Enemy
+ * shots only hit Santa (and pass through him while he dashes); Santa's hit
+ * enemies and shootable devices.
+ */
+function firstTarget(p: Projectile, next: Vec2, maxT: number, world: ProjectileWorld): Target | null {
   if (p.team === 'enemy') {
     const santa = world.santa;
     if (!santa.alive || santa.isInvulnerable) return null;
     const t = segmentCircleT(p.pos, next, santa.pos, santa.radius + p.radius);
-    return t !== null && t <= maxT ? { t, enemy: null } : null;
+    return t !== null && t <= maxT ? { t } : null;
   }
-  let best: { t: number; enemy: Enemy } | null = null;
-  for (const enemy of world.enemies) {
-    if (!enemy.alive) continue;
-    const t = segmentCircleT(p.pos, next, enemy.pos, enemy.radius + p.radius);
-    if (t !== null && t <= maxT && (best === null || t < best.t)) best = { t, enemy };
-  }
+  let best: Target | null = null;
+  const consider = (center: Vec2, radius: number, target: Omit<Target, 't'>) => {
+    const t = segmentCircleT(p.pos, next, center, radius + p.radius);
+    if (t !== null && t <= maxT && (best === null || t < best.t)) best = { t, ...target };
+  };
+  for (const enemy of world.enemies) if (enemy.alive) consider(enemy.pos, enemy.radius, { enemy });
+  for (const device of world.devices) if (device.alive && device.shootable) consider(device.pos, device.radius, { device });
   return best;
 }

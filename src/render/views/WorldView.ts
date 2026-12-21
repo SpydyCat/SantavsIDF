@@ -1,12 +1,15 @@
 import { Group, type Scene } from 'three';
 import type { AssetLibrary } from '../../assets/AssetLibrary';
 import type { Blast } from '../../entities/Blast';
+import type { Device } from '../../entities/devices';
 import type { Enemy } from '../../entities/Enemy';
 import type { Pickup } from '../../entities/Pickup';
 import type { Projectile } from '../../entities/Projectile';
 import type { GameEvent } from '../../game/events';
 import type { Game } from '../../game/Game';
+import { EMP } from '../../systems/Emp';
 import { BlastView } from './BlastView';
+import { type DeviceView, createDeviceView } from './DeviceViews';
 import { DroneView } from './DroneView';
 import { Effects } from './Effects';
 import { DummyView, type EnemyViewBase } from './EnemyViews';
@@ -29,6 +32,7 @@ export class WorldView {
   private readonly projectiles: ViewPool<Projectile, ProjectileView>;
   private readonly pickups: ViewPool<Pickup, PickupView>;
   private readonly blasts: ViewPool<Blast, BlastView>;
+  private readonly devices: ViewPool<Device, DeviceView>;
 
   constructor(
     private readonly scene: Scene,
@@ -43,6 +47,7 @@ export class WorldView {
     this.projectiles = new ViewPool(this.root, projectileViewFactory(assets));
     this.pickups = new ViewPool(this.root, () => new PickupView(assets));
     this.blasts = new ViewPool(this.root, () => new BlastView());
+    this.devices = new ViewPool(this.root, (device) => createDeviceView(device, assets));
     scene.add(this.root);
   }
 
@@ -56,6 +61,7 @@ export class WorldView {
     this.projectiles.sync(game.projectiles, (view, p) => view.update(p, alpha, time));
     this.pickups.sync(game.pickups, (view, pickup) => view.update(pickup, time));
     this.blasts.sync(game.blasts, (view, blast) => view.update(blast, time));
+    this.devices.sync(game.devices, (view, device) => view.update(device, time));
     this.effects.update(dt);
   }
 
@@ -82,6 +88,18 @@ export class WorldView {
         break;
       case 'hookLatched':
         this.effects.shockwave(event.pos, 0.9, 0xd62828, 0.2);
+        break;
+      case 'presentFizzled':
+        this.effects.fizzle(event.pos);
+        break;
+      case 'empPulse':
+        this.effects.empWave(event.pos, event.radius, EMP.expandTime);
+        break;
+      case 'deviceDestroyed':
+        this.effects.explosion(event.pos, 1.2);
+        break;
+      case 'relaySabotaged':
+        this.effects.shockwave(event.pos, 1.5, 0x4cc9ff, 0.3);
         break;
       case 'shieldBroken':
         this.effects.debris(riotShield(this.assets).object, event.pos, event.facing);

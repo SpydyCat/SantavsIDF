@@ -104,14 +104,16 @@ The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Gam
 
 **How:** `src/systems/Emp.ts` models a pulse (origin, radius, expansion time) that applies a timed **Scrambled** status to everything it reaches, friend or foe.
 
-- [ ] Santa scrambled: presents misfire (random spread, some fizzle)
-- [ ] Drones scrambled: they drop out of the sky
-- [ ] Shields scrambled: they fail
-- [ ] Laser sights scrambled: they wobble and shots go wide
-- [ ] Player-triggered pulses: shoot EMP canisters and sabotaged relays
-- [ ] Enemy-triggered pulses: jammer pylons pulse on a timer with a telegraph ring
-- [ ] Unit tests for every effect
-- [ ] Smoke: a pulse visibly disables a drone and a shield
+- [x] Santa scrambled: presents misfire (random spread, some fizzle)
+- [x] Drones scrambled: they drop out of the sky
+- [x] Shields scrambled: they fail
+- [x] Laser sights scrambled: they wobble and shots go wide
+- [x] Player-triggered pulses: shoot EMP canisters and sabotaged relays
+- [x] Enemy-triggered pulses: jammer pylons pulse on a timer with a telegraph ring
+- [x] Unit tests for every effect
+- [x] Smoke: a pulse visibly disables a drone and a shield
+
+**Built:** pulses come from three devices in `src/entities/devices.ts`: EMP canisters (shoot one and it bursts; other pulses chain into it), relays (sabotage up close with E / X, then step back before the overload) and jammer pylons (they count down and telegraph only while on screen, and can be shot down). A pulse spreads as a ring and touches each body once. A scrambled Santa sprays presents and some fizzle; scrambled drones crash, shields fail and laser sights wobble. The `emp` smoke scenario chains two canisters through a Shield Operator and a Drone, sabotages the relay, waits out the jammer and shoots it down. It also checks that no jammer ever pulses off screen. Try it with `?sandbox=emp`.
 
 ## M7: EMP level
 

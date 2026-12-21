@@ -6,27 +6,41 @@ import { type ArenaDebugHook, installDebugHook } from '../debug';
 import { SHOT_HEIGHT, aimDirection } from '../game/aim';
 import type { GameEvent } from '../game/events';
 import { Game } from '../game/Game';
+import { type Device, JAMMER } from '../entities/devices';
 import type { Enemy } from '../entities/Enemy';
 import { cameraProjector } from '../render/projection';
 import { WorldView } from '../render/views/WorldView';
 import { BarkBubbles } from '../ui/BarkBubbles';
 import { Hud } from '../ui/Hud';
 import { type ThreatSource, ThreatIndicators } from '../ui/ThreatIndicators';
-import { testArena, testArenaEnemies, testEncounterEnemies } from '../world/testArena';
+import { testArena, testArenaEnemies, testEmpSetup, testEncounterEnemies } from '../world/testArena';
 
 /** How far the camera leans toward where Santa is aiming, in world units. */
 const AIM_LEAD = 1.8;
 /** Alerted enemies farther than this from Santa get no off-screen arrow. */
 const THREAT_RANGE = 24;
 
-export type ArenaVariant = 'dummies' | 'encounter';
+export const ARENA_VARIANTS = ['dummies', 'encounter', 'emp'] as const;
+export type ArenaVariant = (typeof ARENA_VARIANTS)[number];
 
-/** The test yard until the real level flow exists: training dummies, or a live enemy squad. */
+function arenaSetup(variant: ArenaVariant): { enemies: Enemy[]; devices: Device[] } {
+  switch (variant) {
+    case 'dummies':
+      return { enemies: testArenaEnemies(), devices: [] };
+    case 'encounter':
+      return { enemies: testEncounterEnemies(), devices: [] };
+    case 'emp':
+      return testEmpSetup();
+  }
+}
+
+/** The test yard until the real level flow exists: training dummies, a live enemy squad, or EMP devices. */
 export function startArena(engine: Engine, variant: ArenaVariant): void {
   const { stage, rig, renderer, input, assets, uiRoot } = engine;
   const game = new Game(testArena());
-  const enemies = variant === 'encounter' ? testEncounterEnemies() : testArenaEnemies();
+  const { enemies, devices } = arenaSetup(variant);
   for (const enemy of enemies) game.addEnemy(enemy);
+  for (const device of devices) game.addDevice(device);
   const worldView = new WorldView(stage.scene, game, assets);
   const hud = new Hud(uiRoot);
   const threats = new ThreatIndicators(uiRoot);
@@ -37,6 +51,7 @@ export function startArena(engine: Engine, variant: ArenaVariant): void {
   let aim: Vec2 | null = null;
   const screen = { isOnScreen: (p: Vec2, height?: number) => rig.isOnScreen(p, height) };
   const eventCounts: Record<string, number> = {};
+  const empPulses: string[] = [];
   let offscreenAttacks = 0;
 
   const debug: ArenaDebugHook = {
@@ -52,6 +67,7 @@ export function startArena(engine: Engine, variant: ArenaVariant): void {
       invulnerable: game.santa.isInvulnerable,
       dashCooldown: game.santa.dashCooldownFraction,
       hp: game.santa.health.current,
+      scrambled: game.santa.scrambled,
     }),
     enemies: () =>
       game.enemies.map((e) => ({
@@ -64,6 +80,17 @@ export function startArena(engine: Engine, variant: ArenaVariant): void {
         alerted: e.alerted,
         state: 'state' in e ? String(e.state) : '',
       })),
+    devices: () =>
+      game.devices.map((d) => ({
+        id: d.id,
+        kind: d.kind,
+        x: d.pos.x,
+        z: d.pos.z,
+        charge: d.charge,
+        state: 'state' in d ? String(d.state) : '',
+      })),
+    interactPrompt: () => game.interactTarget() !== null,
+    empPulses: () => [...empPulses],
     pickups: () => game.pickups.length,
     blasts: () => game.blasts.length,
     offscreenAttacks: () => offscreenAttacks,
@@ -96,6 +123,7 @@ export function startArena(engine: Engine, variant: ArenaVariant): void {
           firing: frame.firing,
           hook: frame.pressed.has('hook'),
           special: frame.pressed.has('special'),
+          interact: frame.pressed.has('interact'),
         },
         screen,
       );
@@ -106,6 +134,10 @@ export function startArena(engine: Engine, variant: ArenaVariant): void {
     for (const e of events) {
       eventCounts[e.type] = (eventCounts[e.type] ?? 0) + 1;
       if (e.type === 'enemyAttack' && !rig.isOnScreen(e.pos, e.height)) offscreenAttacks++;
+      if (e.type === 'empPulse') {
+        empPulses.push(e.source);
+        if (e.source === 'jammer' && !rig.isOnScreen(e.pos, JAMMER.screenHeight)) offscreenAttacks++;
+      }
       if (e.type === 'bark') {
         const speaker = game.enemies.find((enemy) => enemy.id === e.enemyId);
         if (speaker) barks.say(e.enemyId, e.text, speaker.pos);

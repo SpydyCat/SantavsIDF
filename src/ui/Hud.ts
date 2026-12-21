@@ -9,6 +9,8 @@ export class Hud {
   private readonly spiritReady: HTMLSpanElement;
   private readonly dashPip: HTMLDivElement;
   private readonly hookPip: HTMLDivElement;
+  private readonly scrambled: HTMLDivElement;
+  private readonly prompt: HTMLDivElement;
 
   constructor(parent: HTMLElement) {
     this.root = el('div', 'hud');
@@ -30,8 +32,13 @@ export class Hud {
     this.hookPip = pip('Hook');
     pips.append(this.dashPip, this.hookPip);
 
-    bars.append(health.row, spirit.row, pips);
-    this.root.append(bars);
+    this.scrambled = el('div', 'hud-scrambled');
+    this.scrambled.textContent = 'SCRAMBLED: presents misfiring';
+    bars.append(this.scrambled, health.row, spirit.row, pips);
+
+    this.prompt = el('div', 'hud-prompt');
+    this.prompt.textContent = '[E / X] Sabotage relay';
+    this.root.append(bars, this.prompt);
     parent.append(this.root);
   }
 
@@ -46,6 +53,8 @@ export class Hud {
 
     setPip(this.dashPip, game.santa.dashCooldownFraction);
     setPip(this.hookPip, game.hook.cooldownFraction);
+    this.scrambled.style.visibility = game.santa.alive && game.santa.scrambled ? 'visible' : 'hidden';
+    this.prompt.style.visibility = game.interactTarget() ? 'visible' : 'hidden';
   }
 
   dispose(): void {

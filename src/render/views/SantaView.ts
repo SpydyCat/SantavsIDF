@@ -3,6 +3,7 @@ import type { AssetLibrary } from '../../assets/AssetLibrary';
 import { dot, fromAngle, length, lerpVec, scale } from '../../core/math';
 import type { Santa } from '../../entities/Santa';
 import { Animator } from '../Animator';
+import { ScrambleSparks } from './ScrambleSparks';
 
 /** Clip names in "Santa Claus" by J-Toastie. */
 const CLIP = {
@@ -27,6 +28,7 @@ export class SantaView {
   private readonly handR: Object3D | null;
   private readonly heldPresent: Object3D;
   private readonly materials: MeshToonMaterial[] = [];
+  private readonly sparks = new ScrambleSparks(0.55, 0.3, 1.8);
   private readonly handWorld = new Vector3();
   private hurtTimer = 0;
   private throwTimer = 0;
@@ -44,7 +46,7 @@ export class SantaView {
 
     this.heldPresent = assets.instance('presentA');
     this.heldPresent.scale.setScalar(0.75);
-    this.root.add(this.heldPresent);
+    this.root.add(this.heldPresent, this.sparks.root);
   }
 
   onThrow(): void {
@@ -60,6 +62,7 @@ export class SantaView {
     const p = lerpVec(santa.prevPos, santa.pos, alpha);
     this.root.position.set(p.x, 0, p.z);
     this.root.rotation.y = santa.facing;
+    this.sparks.update(santa.alive && santa.scrambled, time);
 
     if (!santa.alive) {
       this.deathTimer = Math.min(DEATH_FALL, this.deathTimer + dt);

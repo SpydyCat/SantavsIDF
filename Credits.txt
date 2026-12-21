@@ -27,5 +27,6 @@ CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/):
 
 CC0 (public domain, credited with thanks):
 Kenney (www.kenney.nl): Holiday Kit, Food Kit
-Quaternius (quaternius.com), via Poly Pizza: Crate (3 models), Metal Fence, Barrier Single, Container Green, Character Soldier, SWAT
+Quaternius (quaternius.com), via Poly Pizza: Crate (3 models), Metal Fence, Barrier Single, Container Green, Character Soldier, SWAT, Battery, Roof Antenna
+Kenney (www.kenney.nl), via Poly Pizza: Wireless Machine
 CreativeTrio (creativetrio.art), via Poly Pizza: Police Shield (lettering removed)

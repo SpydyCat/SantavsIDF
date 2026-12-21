@@ -14,6 +14,7 @@ import type { ModelKey } from '../../assets/manifest';
 import { lerpVec } from '../../core/math';
 import type { Enemy } from '../../entities/Enemy';
 import { toonMaterial } from '../toon';
+import { ScrambleSparks } from './ScrambleSparks';
 import type { EntityView } from './ViewPool';
 
 const STUN_STAR_COUNT = 3;
@@ -29,12 +30,13 @@ interface Flashable {
   intensity: number;
 }
 
-/** Shared behavior for enemy views: placement, facing, hit flash, the stun halo and a death animation. */
+/** Shared behavior for enemy views: placement, facing, hit flash, stun halo, EMP sparks and a death animation. */
 export abstract class EnemyViewBase implements EntityView {
   readonly root = new Group();
   protected readonly body = new Group();
   private readonly flashables: Flashable[] = [];
   private readonly stars = new Group();
+  private readonly sparks: ScrambleSparks;
   private flashing = false;
   private deadFor = 0;
 
@@ -42,7 +44,8 @@ export abstract class EnemyViewBase implements EntityView {
     this.root.add(this.body);
     for (let i = 0; i < STUN_STAR_COUNT; i++) this.stars.add(new Mesh(starGeometry, starMaterial));
     this.stars.position.y = stunHeight;
-    this.root.add(this.stars);
+    this.sparks = new ScrambleSparks(0.5, 0.3, stunHeight - 0.2);
+    this.root.add(this.stars, this.sparks.root);
   }
 
   /** `alpha` blends simulation steps; `dt` is real seconds since the last frame. */
@@ -58,6 +61,7 @@ export abstract class EnemyViewBase implements EntityView {
         star.position.set(Math.cos(a) * 0.4, Math.sin(a * 2) * 0.05, Math.sin(a) * 0.4);
       });
     }
+    this.sparks.update(enemy.scrambled, time);
     this.animate(enemy, dt, time);
   }
 
@@ -65,6 +69,7 @@ export abstract class EnemyViewBase implements EntityView {
     this.deadFor += dt;
     this.setFlash(false);
     this.stars.visible = false;
+    this.sparks.update(false, 0);
     return this.die(this.deadFor, dt);
   }
 

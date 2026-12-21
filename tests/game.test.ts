@@ -14,7 +14,15 @@ import { type LevelGeometry, perimeter } from '../src/world/geometry';
 
 const DT = 1 / 60;
 const everywhere: ScreenTest = { isOnScreen: () => true };
-const idle: PlayerControls = { move: { x: 0, z: 0 }, aim: null, dash: false, firing: false, hook: false, special: false };
+const idle: PlayerControls = {
+  move: { x: 0, z: 0 },
+  aim: null,
+  dash: false,
+  firing: false,
+  hook: false,
+  special: false,
+  interact: false,
+};
 const down: Vec2 = { x: 0, z: 1 };
 
 /** A movable enemy that does nothing, for testing weapons on things that can be pushed and pulled. */

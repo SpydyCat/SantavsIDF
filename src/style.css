@@ -189,6 +189,30 @@ body {
   white-space: nowrap;
 }
 
+.hud-scrambled {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #7df9ff;
+  animation: hud-pulse 0.2s steps(2) infinite alternate;
+}
+
+.hud-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #1a1218;
+  background: #7df9ff;
+  border: 2px solid #1a1218;
+  border-radius: 10px;
+  box-shadow: 0 2px 0 #1a1218;
+}
+
 /* ---------- Off-screen threat arrows ---------- */
 
 .threats,

@@ -44,6 +44,43 @@ export class Effects {
     });
   }
 
+  /** An EMP pulse: a cyan ring and a faint dome spreading to `radius` over `expandTime`, then fading. */
+  empWave(pos: Vec2, radius: number, expandTime: number): void {
+    const fade = 0.3;
+    const grown = expandTime / (expandTime + fade);
+    const reach = (t: number) => Math.max(0.01, radius * Math.min(1, t / grown));
+    const opacity = (t: number, max: number) => (t < grown ? max : max * (1 - (t - grown) / (1 - grown)));
+
+    const ringMaterial = toonMaterial(0x7df9ff, { emissive: 0x4cc9ff, emissiveIntensity: 0.9, transparent: true });
+    const ring = new Mesh(ringGeometry, ringMaterial);
+    ring.position.set(pos.x, 0.06, pos.z);
+    this.add(ring, ringMaterial, expandTime + fade, (t) => {
+      ring.scale.setScalar(reach(t));
+      ringMaterial.opacity = opacity(t, 0.95);
+    });
+
+    const domeMaterial = toonMaterial(0x4cc9ff, { emissive: 0x4cc9ff, emissiveIntensity: 0.6, transparent: true });
+    const dome = new Mesh(blastGeometry, domeMaterial);
+    dome.position.set(pos.x, 0, pos.z);
+    this.add(dome, domeMaterial, expandTime + fade, (t) => {
+      const r = reach(t);
+      dome.scale.set(r, r * 0.45, r);
+      domeMaterial.opacity = opacity(t, 0.12);
+    });
+  }
+
+  /** A scrambled present that never made it out: a sad grey puff at the launcher. */
+  fizzle(pos: Vec2): void {
+    const material = toonMaterial(0x9a9a9a, { transparent: true });
+    const mesh = new Mesh(blastGeometry, material);
+    mesh.position.set(pos.x, SHOT_HEIGHT, pos.z);
+    this.add(mesh, material, 0.35, (t) => {
+      mesh.scale.setScalar(0.18 + 0.25 * t);
+      mesh.position.y = SHOT_HEIGHT + 0.4 * t;
+      material.opacity = 0.8 * (1 - t);
+    });
+  }
+
   /** A piece of something (a broken shield) knocked loose: it tumbles away and sinks into the ground. */
   debris(object: Object3D, pos: Vec2, facing: number): void {
     const away = { x: Math.sin(facing), z: Math.cos(facing) };

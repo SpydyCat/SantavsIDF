@@ -193,6 +193,156 @@ export const scenarios = [
       await shot('encounter-cleared');
     },
   },
+  {
+    // M6: EMP devices (src/world/testArena.ts TEST_EMP_SPOTS): canisters at (3, 5) and (6.5, 7) with a
+    // Shield Operator and a Drone closing in, a relay at (-9, 0), a jammer at (16, -13) off screen from the spawn.
+    name: 'emp',
+    query: '?sandbox=emp',
+    async run({ page, assert, waitSteps, shot }) {
+      const game = () => page.evaluate(() => ({
+        santa: window.__game.santa(),
+        enemies: window.__game.enemies(),
+        devices: window.__game.devices(),
+        pulses: window.__game.empPulses(),
+        counts: window.__game.eventCounts(),
+        offscreen: window.__game.offscreenAttacks(),
+      }));
+      const waitFor = (fn, what, timeout = 20_000) =>
+        page.waitForFunction(fn, null, { timeout, polling: 16 }).catch(() => {
+          throw new Error(`timed out waiting for ${what}`);
+        });
+      const pointAt = async (x, z) => {
+        const p = await page.evaluate(([wx, wz]) => window.__game.toScreen(wx, wz), [x, z]);
+        await page.mouse.move(p.x, p.y);
+      };
+      // Steers with the movement keys until Santa is within `tolerance` of (x, z) on both axes.
+      const walkTo = async (x, z, tolerance = 0.4, timeout = 15_000) => {
+        const held = new Set();
+        const hold = async (key, on) => {
+          if (on && !held.has(key)) await page.keyboard.down(key);
+          if (!on && held.has(key)) await page.keyboard.up(key);
+          if (on) held.add(key);
+          else held.delete(key);
+        };
+        const deadline = Date.now() + timeout;
+        try {
+          while (Date.now() < deadline) {
+            const santa = await page.evaluate(() => window.__game.santa());
+            const dx = x - santa.x;
+            const dz = z - santa.z;
+            if (Math.abs(dx) <= tolerance && Math.abs(dz) <= tolerance) return;
+            await hold('KeyD', dx > tolerance);
+            await hold('KeyA', dx < -tolerance);
+            await hold('KeyS', dz > tolerance);
+            await hold('KeyW', dz < -tolerance);
+            await waitSteps(2);
+          }
+          throw new Error(`could not walk to (${x}, ${z})`);
+        } finally {
+          for (const key of [...held]) await hold(key, false);
+        }
+      };
+      const fightNearest = async (type, timeout = 30_000) => {
+        await page.mouse.down();
+        const deadline = Date.now() + timeout;
+        try {
+          while (Date.now() < deadline) {
+            const state = await game();
+            const targets = state.enemies.filter((e) => e.type === type);
+            if (targets.length === 0) return;
+            if (state.santa.hp < 50) await page.evaluate(() => window.__game.heal());
+            const target = nearest(targets, state.santa);
+            await pointAt(target.x, target.z);
+            await waitSteps(3);
+          }
+          throw new Error(`could not defeat the ${type}`);
+        } finally {
+          await page.mouse.up();
+        }
+      };
+
+      let state = await game();
+      const kinds = state.devices.map((d) => d.kind).sort().join(',');
+      assert(kinds === 'empCanister,empCanister,jammer,relay', `unexpected devices: ${kinds}`);
+
+      // 1. Silent Night freezes the pair on their way in, so the shot is not a race against their AI. Their
+      //    approach paths stay inside the canister's pulse, wherever they stop.
+      await page.evaluate(() => window.__game.fillSpirit());
+      await page.keyboard.press('KeyQ');
+      await waitFor(() => window.__game.enemies().every((e) => e.stunned), 'Silent Night to freeze the pair', 3_000);
+      state = await game();
+      for (const e of state.enemies) {
+        const reach = Math.hypot(e.x - 3, e.z - 5);
+        assert(reach < 5, `the ${e.type} stopped ${reach.toFixed(2)} from the canister, outside its 5-unit pulse`);
+      }
+
+      // Shoot the canister. Its pulse sets off the second one, crashes the drone and fries the riot shield.
+      await pointAt(3, 5);
+      await waitSteps(6);
+      await pointAt(3, 5);
+      await page.mouse.down();
+      await waitFor(() => window.__game.empPulses().includes('empCanister'), 'the canister pulse', 8_000);
+      await page.mouse.up();
+      await waitSteps(12);
+      await shot('emp-pulse');
+      await waitFor(() => window.__game.empPulses().filter((s) => s === 'empCanister').length === 2, 'the chained canister', 3_000);
+      await waitFor(() => !window.__game.enemies().some((e) => e.type === 'drone'), 'the drone to crash', 3_000);
+      state = await game();
+      assert((state.counts.shieldBroken ?? 0) === 1, 'the pulse should break the riot shield');
+      assert(state.enemies.some((e) => e.type === 'shieldOperator'), 'the pulse alone should not kill the Shield Operator');
+      assert(!state.santa.scrambled, 'Santa stood outside the pulse and should not be scrambled');
+      await waitSteps(20);
+      await shot('emp-disabled');
+
+      // 2. Without its shield the operator goes down to presents.
+      await fightNearest('shieldOperator');
+      await page.evaluate(() => window.__game.heal());
+
+      // 3. Sabotage the relay. Its overload pulse catches Santa, who stayed too close.
+      await walkTo(-6.5, 0, 0.4);
+      await page.keyboard.down('KeyA');
+      await waitFor(() => window.__game.interactPrompt(), 'the sabotage prompt', 5_000);
+      await page.keyboard.up('KeyA');
+      await waitSteps(10);
+      await shot('emp-relay-prompt');
+      await page.keyboard.press('KeyE');
+      await waitFor(() => (window.__game.eventCounts().relaySabotaged ?? 0) === 1, 'the relay to be sabotaged', 3_000);
+      assert(!(await page.evaluate(() => window.__game.interactPrompt())), 'a sabotaged relay should not offer the prompt again');
+      await waitFor(() => window.__game.empPulses().includes('relay'), 'the relay overload pulse', 3_000);
+      await waitFor(() => window.__game.santa().scrambled, 'Santa to be scrambled', 2_000);
+      await page.mouse.down();
+      await waitSteps(40);
+      await page.mouse.up();
+      await shot('emp-scrambled');
+      state = await game();
+      assert((state.counts.presentFizzled ?? 0) >= 1, 'a scrambled launcher should fizzle some presents');
+
+      // 4. The jammer wakes up once it is on screen, telegraphs, and pulses.
+      assert(!state.pulses.includes('jammer'), 'the jammer should stay quiet while off screen');
+      await walkTo(0, -3);
+      await walkTo(11, -10);
+      await waitFor(() => window.__game.devices().some((d) => d.kind === 'jammer' && d.charge > 0.6), 'the jammer telegraph', 8_000);
+      await shot('emp-jammer-telegraph');
+      await waitFor(() => window.__game.empPulses().includes('jammer'), 'the jammer pulse', 3_000);
+      await waitFor(() => window.__game.santa().scrambled, 'Santa to be scrambled by the jammer', 2_000);
+
+      // 5. Shoot the jammer down.
+      await pointAt(16, -13);
+      await page.mouse.down();
+      const deadline = Date.now() + 30_000;
+      while (Date.now() < deadline && (await page.evaluate(() => window.__game.devices().some((d) => d.kind === 'jammer')))) {
+        await pointAt(16, -13);
+        await waitSteps(5);
+      }
+      await page.mouse.up();
+      state = await game();
+      assert(!state.devices.some((d) => d.kind === 'jammer'), 'the jammer should be shot down');
+      assert((state.counts.deviceDestroyed ?? 0) === 1, `expected one destroyed device, got ${state.counts.deviceDestroyed}`);
+      assert(state.offscreen === 0, `${state.offscreen} attack(s) or jammer pulse(s) started off screen`);
+      await waitSteps(20);
+      await shot('emp-jammer-down');
+    },
+  },
 ];
 
 function nearest(enemies, santa) {

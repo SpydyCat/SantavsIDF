@@ -64,6 +64,8 @@ export class ShieldOperator extends Enemy {
 
   override receiveHit(hit: Hit): HitOutcome {
     if (!this.alive) return NO_EFFECT;
+    // The shield's electronics fail under an EMP pulse; it falls apart.
+    if (hit.kind === 'emp') this.breakShield();
     if (BLOCKABLE.has(hit.kind) && this.shieldCovers(hit.from)) {
       this.blockFlash = 0.12;
       this.alert();
