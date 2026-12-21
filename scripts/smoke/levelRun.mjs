@@ -102,8 +102,17 @@ export const levelRun = {
     assert(state.offscreen === 0, `${state.offscreen} attack(s) started off screen`);
     const music = await page.evaluate(() => window.__game.music());
     assert(music.track.includes('EMP.mp3') && music.playing, `the EMP track should be playing, got ${JSON.stringify(music)}`);
+    assert(music.fade === 1, `the music should be back after the memories, fade ${music.fade}`);
     const lines = await page.evaluate(() => window.__game.announcements());
     assert(lines.length >= 8, `expected the PA to follow the objectives, got ${lines.length} lines`);
+    const audio = await page.evaluate(() => ({ state: window.__audio.state(), counts: window.__audio.counts() }));
+    assert(audio.state === 'running', `the sound effects should be playing, state ${audio.state}`);
+    const heard = ['throw', 'presentPop', 'enemyHit', 'enemyKilled', 'windup', 'rifle', 'emp', 'sabotage', 'paChime', 'empDetonated', 'levelComplete'];
+    const unheard = heard.filter((id) => !(audio.counts[id] > 0));
+    assert(unheard.length === 0, `sounds never played: ${unheard.join(', ')}`);
+    assert(audio.counts.rudolphBell === 3, `each memory should ring the Rudolph bell once, got ${audio.counts.rudolphBell}`);
+    const juice = await page.evaluate(() => window.__game.juice());
+    assert(juice.hitStops > 0 && juice.heldSeconds < 10, `hit-stop should land but stay short: ${JSON.stringify(juice)}`);
     await waitFrames(10);
     await shot('level-complete');
 

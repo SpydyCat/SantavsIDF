@@ -193,11 +193,46 @@ The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Gam
 
 ## M10: Audio and juice
 
-- [ ] SFX for every action and hit
-- [ ] SFX volume and screen-shake settings (moved from M9)
-- [ ] Rudolph motif (bell, then silence) for memory scenes
-- [ ] Screen shake, hit-stop, particles
-- [ ] Smoke: no audio errors, all SFX files load
+**How:**
+
+- **Synthesized SFX.** No free sleigh bells exist (see ART_NEEDED), and recorded packs cannot be fetched by script, so the effects are made in code with Web Audio. That fits the Design Doc's "cartoon-readable, not realistic" (§7).
+  - `src/audio/synth.ts` has the building blocks: tones, noise, filters, envelopes, FM bells.
+  - `src/audio/sounds.ts` names one recipe per sound.
+  - `src/audio/Sfx.ts` plays them through an SFX volume. It pans by screen position, limits voices and throttles repeats such as automatic fire.
+  - A recorded sample can replace any recipe later without touching the game code.
+- **Which sound, which shake.** `soundsFor(event)` and `juiceFor(event)` are plain functions, covered by Vitest. They turn each game, mission and menu event into its sound cue and its screen shake or hit-stop.
+- **Shake.** Shake is trauma-based and shifts the whole picture only while a frame renders. The on-screen test that enforces the no-off-screen-hits rule always sees the steady camera, and the shake stays smaller than that test's margin.
+- **Hit-stop.** Hit-stop briefly holds the simulation on kills, on Santa being hit, and on boss breaks. Present hits are too frequent for it.
+- **Rudolph motif.** The music fades out, one sleigh bell rings, then silence until the scene closes. It plays for the memory scenes, on the Act 0 card where Rudolph dies, and on the Iron Dome's closing card.
+- **Particles:** hit sparks (white on a shield), sleigh-bell glints along a dash, and a pickup sparkle.
+- **Settings:** SFX volume and screen shake are saved with the rest.
+- **Smoke:** an `audio` scenario renders every sound offline in the browser and checks it is audible and does not clip. The level and boss runs check that their key sounds actually played.
+
+- [x] SFX for every action and hit
+- [x] SFX volume and screen-shake settings (moved from M9)
+- [x] Rudolph motif (bell, then silence) for memory scenes
+- [x] Screen shake, hit-stop, particles
+- [x] Smoke: no audio errors, every sound renders
+
+**Built:**
+
+- **Sounds.** 41 sounds are synthesized with Web Audio (`src/audio/synth.ts`, `src/audio/sounds.ts`).
+  - `Sfx` plays them through the sound-effect volume and a limiter. It pans each sound by its position on screen, varies the pitch of repeats, throttles rapid repeats and allows at most 24 voices.
+  - Audio starts inside the first key press or click, as browsers require.
+- **Which sound.** `soundsFor(event)` covers 30 event types. A test fails if any sound has nothing that plays it. Menus tick, confirm and go back. The PA chimes when its banner opens, not on every queued line.
+- **Juice.** `juiceFor(event, santa)` sets shake and hit-stop.
+  - Santa's own presents never shake the screen.
+  - Hit-stop is at most 0.25 s, for the dome cracking.
+  - The shake shifts the rendered picture by at most 0.035 of the half-screen, inside the on-screen test's 0.04 margin. A test sweeps the screen edges at four aspect ratios and confirms nothing that passed the test can be shaken out of frame. Moving the camera through the world instead failed that test on 21:9 screens.
+- **Rudolph motif.** The music fades out and one bell rings. It plays for each memory scene (the music fades back when the scene closes), on the Act 0 card where Rudolph dies, and on the Iron Dome's closing card.
+- **Particles.** White sparks when a shield blocks a hit. Gold glints where a dash starts and where a pickup is taken.
+- **Settings.** Sound-effect volume and screen shake are saved with the music volume.
+- **Smoke.** The new `audio` scenario:
+  - checks no audio starts before the first press;
+  - renders all 41 sounds offline in Chrome and checks each is audible and below clipping.
+
+  The level run checks its key sounds played, that the three memories rang the bell once each, that the music came back, and that hit-stops landed. The boss run checks its sounds, the ending bell and the fade to silence.
+- **Known issue (for M11).** Browsers do not count a gamepad button as a user gesture, so a gamepad-only player hears nothing until a key press or click. The music has the same limit.
 
 ## M11: Polish and ship the slice
 

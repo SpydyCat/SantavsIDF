@@ -82,6 +82,8 @@ export interface ArenaDebugHook extends BaseDebugHook {
   hookState(): string;
   /** Total events of each type since boot. */
   eventCounts(): Record<string, number>;
+  /** Camera trauma right now (0 to 1), the hit-stops so far and the seconds the simulation was held for them. */
+  juice(): { trauma: number; hitStops: number; heldSeconds: number };
   /** Pixel position of a world point at shot height, for aiming the mouse in tests. */
   toScreen(x: number, z: number): { x: number; y: number };
   fillSpirit(): void;
@@ -111,7 +113,8 @@ export interface LevelDebugHook extends ArenaDebugHook {
   /** Every PA line so far, in order. */
   announcements(): string[];
   signsVisible(): number;
-  music(): { track: string; playing: boolean };
+  /** `fade` drops to 0 for the Rudolph motif and comes back to 1 after. */
+  music(): { track: string; playing: boolean; fade: number };
 }
 
 /** THE IRON DOME (?boss=iron-dome): the fight's state, for the scripted boss kill. */
@@ -141,12 +144,24 @@ export interface BossDebugHook extends ArenaDebugHook {
   };
   pathDirection(x: number, z: number): { x: number; z: number } | null;
   announcements(): string[];
-  music(): { track: string; playing: boolean };
+  music(): { track: string; playing: boolean; fade: number };
+}
+
+/** The sound effects, on every screen (window.__audio). */
+export interface AudioDebugHook {
+  ids(): string[];
+  /** How often each sound was asked for since boot (including any skipped before the first key press). */
+  counts(): Record<string, number>;
+  /** "none" before the first key press or click, then the audio context's state. */
+  state(): string;
+  /** Renders one sound offline and measures it. */
+  measure(id: string): Promise<{ length: number; peak: number; rms: number }>;
 }
 
 declare global {
   interface Window {
     __game?: BaseDebugHook & Partial<LevelDebugHook & BossDebugHook & StoryDebugHook>;
+    __audio?: AudioDebugHook;
   }
 }
 

@@ -101,6 +101,13 @@ export class WorldView {
       case 'presentFired':
         this.santa.onThrow();
         break;
+      case 'enemyHit':
+        if (event.blocked) this.effects.sparks(event.pos);
+        break;
+      case 'santaDashed':
+      case 'pickup':
+        this.effects.glints(event.pos);
+        break;
       case 'santaHit':
         this.santa.onHurt();
         break;

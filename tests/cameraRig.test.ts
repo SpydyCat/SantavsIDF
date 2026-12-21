@@ -1,5 +1,7 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CameraRig } from '../src/render/CameraRig';
+import { MAX_SHAKE } from '../src/render/juice';
 
 describe('CameraRig', () => {
   it('keeps the minimum view rectangle in frame for wide, standard and tall screens', () => {
@@ -29,6 +31,47 @@ describe('CameraRig', () => {
     ] as const;
     const allVisible = corners.every(([x, z]) => rig.isOnScreen({ x, z }, 0, 0));
     expect(allVisible).toBe(false);
+  });
+
+  it('screen shake shifts the whole picture by exactly its offset, then restores the camera', () => {
+    const rig = new CameraRig(16 / 9);
+    rig.snapTo({ x: 4, z: 6 });
+    const steady = rig.camera.projectionMatrix.clone();
+    for (const point of [new Vector3(4, 0, 6), new Vector3(-6, 2.5, 12), new Vector3(14, 0, -1)]) {
+      const before = point.clone().project(rig.camera);
+      rig.drawShaken({ x: 0.03, y: -0.02 }, () => {
+        const during = point.clone().project(rig.camera);
+        expect(during.x - before.x).toBeCloseTo(0.03, 9);
+        expect(during.y - before.y).toBeCloseTo(-0.02, 9);
+      });
+    }
+    expect(rig.camera.projectionMatrix.equals(steady)).toBe(true);
+  });
+
+  it('screen shake never carries anything that passed the on-screen test out of frame', () => {
+    const corners = [-1, 1].flatMap((x) => [-1, 1].map((y) => ({ x: x * MAX_SHAKE, y: y * MAX_SHAKE })));
+    const escaped: string[] = [];
+    for (const aspect of [21 / 9, 16 / 9, 1, 9 / 16]) {
+      const rig = new CameraRig(aspect);
+      rig.snapTo({ x: 4, z: 6 });
+      let checked = 0;
+      for (let x = -30; x <= 38; x += 0.5) {
+        for (let z = -30; z <= 42; z += 0.5) {
+          for (const height of [0, 2.5]) {
+            // Only the band along the edges can be shaken out; deeper inside is safe by a wide margin.
+            if (!rig.isOnScreen({ x, z }, height) || rig.isOnScreen({ x, z }, height, 0.12)) continue;
+            checked++;
+            for (const offset of corners) {
+              rig.drawShaken(offset, () => {
+                if (!rig.isOnScreen({ x, z }, height, 0)) escaped.push(`aspect ${aspect.toFixed(2)} at ${x}, ${z}, ${height}`);
+              });
+            }
+          }
+        }
+      }
+      expect(checked).toBeGreaterThan(100);
+    }
+    expect(escaped).toEqual([]);
   });
 
   it('reports far-away points as off screen', () => {

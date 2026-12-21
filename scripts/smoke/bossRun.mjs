@@ -93,6 +93,13 @@ export const bossRun = {
     assert(music.track.includes('THE%20IRON%20DOME') && music.playing, `the boss track should be playing, got ${JSON.stringify(music)}`);
     const lines = await page.evaluate(() => window.__game.announcements());
     assert(lines.length >= 8, `expected the dome to keep talking, got ${lines.length} lines`);
+    const sounds = await page.evaluate(() => window.__audio.counts());
+    const heard = ['interceptor', 'intercept', 'missile', 'radarLock', 'blast', 'bossPhase', 'domeCracked', 'paChime', 'levelComplete'];
+    const unheard = heard.filter((id) => !(sounds[id] > 0));
+    assert(unheard.length === 0, `sounds never played: ${unheard.join(', ')}`);
+    // The ending card is the Rudolph motif: the music fades to silence and one bell rings.
+    assert(sounds.rudolphBell === 1, `the ending should ring the Rudolph bell once, got ${sounds.rudolphBell}`);
+    await page.waitForFunction(() => window.__game.music().fade === 0, null, { timeout: 30_000, polling: 50 });
     await waitFrames(10);
     await shot('boss-complete');
 

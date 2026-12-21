@@ -1,3 +1,4 @@
+import { MOTIF_RETURN, rudolphMotif } from '../audio/motif';
 import type { LevelDebugHook } from '../debug';
 import type { LevelDefinition } from '../game/level';
 import { LevelRunner } from '../game/LevelRunner';
@@ -23,7 +24,10 @@ export function startLevel(engine: Engine, level: LevelDefinition, exits: StageE
     { retry: 'Retry from checkpoint', gameOverBody: 'The last checkpoint is still standing.' },
     exits,
   );
-  const levelHud = new LevelHud(engine.uiRoot, level.title, { onPause: () => menus.pause() });
+  const levelHud = new LevelHud(engine.uiRoot, level.title, {
+    onPause: () => menus.pause(),
+    onBannerOpen: () => engine.sfx.play('paChime'),
+  });
   const scene = new MemoryScene(engine.uiRoot);
   const signs = new SignLabels(engine.uiRoot, level.signs);
   const bells = new MemoryBells(engine.stage.scene, engine.assets, level.memories);
@@ -44,7 +48,10 @@ export function startLevel(engine: Engine, level: LevelDefinition, exits: StageE
       case 'memoryFound': {
         engine.save.findMemory(event.id);
         const memory = level.memories.find((m) => m.id === event.id);
-        if (memory) scene.show(memory);
+        if (memory) {
+          scene.show(memory);
+          rudolphMotif(music, engine.sfx);
+        }
         break;
       }
       case 'gameOver':
@@ -74,7 +81,7 @@ export function startLevel(engine: Engine, level: LevelDefinition, exits: StageE
     pathDirection: (x, z) => paths(runner.game, { x, z }),
     announcements: () => [...announcements],
     signsVisible: () => signs.visibleCount,
-    music: () => ({ track: music.track, playing: music.playing }),
+    music: () => ({ track: music.track, playing: music.playing, fade: music.fadeLevel }),
   };
 
   const stopPlay = runPlay(engine, missionSource(runner, engine), {
@@ -82,7 +89,10 @@ export function startLevel(engine: Engine, level: LevelDefinition, exits: StageE
     onPause: () => menus.pause(),
     onFrame: ({ dt, events, pressedWhilePaused, project }) => {
       for (const event of events) react(event);
-      if (scene.open && scene.update(dt, pressedWhilePaused)) runner.closeScene();
+      if (scene.open && scene.update(dt, pressedWhilePaused)) {
+        runner.closeScene();
+        music.fadeTo(1, MOTIF_RETURN);
+      }
       levelHud.setObjective(runner.objectiveText());
       levelHud.update(dt);
       signs.update(runner.game.santa.pos, project);

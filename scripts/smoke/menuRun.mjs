@@ -75,12 +75,20 @@ export const menusKeyboard = {
 
     await choose(page, 'Settings');
     menu = await waitMenu(page, 'settings');
-    assert(menu.items[0] === 'Music volume: 45%', `default volume: ${menu.items[0]}`);
+    const defaults = ['Music volume: 45%', 'Sound effects: 70%', 'Screen shake: 100%', 'Back'];
+    assert(JSON.stringify(menu.items) === JSON.stringify(defaults), `default settings: ${menu.items}`);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await page.waitForFunction(() => window.__game.menu().items[0] === 'Music volume: 55%', null, { timeout: MENU_TIMEOUT });
     const volume = await page.evaluate(() => window.__game.music().volume);
     assert(Math.abs(volume - 0.55) < 1e-6, `the music volume should follow the slider, got ${volume}`);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await waitFocus(page, 2);
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForFunction(() => window.__game.menu().items[2] === 'Screen shake: 95%', null, { timeout: MENU_TIMEOUT });
+    const audioState = await page.evaluate(() => window.__audio.state());
+    assert(audioState === 'running', `the menus should have started the sound effects, state ${audioState}`);
     await shot('menu-settings');
     await page.keyboard.press('Escape');
     menu = await waitMenu(page, 'title');
@@ -135,7 +143,10 @@ export const menusKeyboard = {
     await shot('menu-pause');
     await choose(page, 'Settings');
     menu = await waitMenu(page, 'settings');
-    assert(menu.items[0] === 'Music volume: 55%', `the settings should be shared with the title: ${menu.items[0]}`);
+    assert(
+      menu.items[0] === 'Music volume: 55%' && menu.items[2] === 'Screen shake: 95%',
+      `the settings should be shared with the title: ${menu.items}`,
+    );
     await page.keyboard.press('Escape');
     await waitMenu(page, 'pause');
     await page.keyboard.press('Escape');
@@ -169,9 +180,13 @@ export const menusMouse = {
 
     await click(page, 'Settings');
     await waitMenu(page, 'settings');
-    const box = await page.locator('.menu-slider input').boundingBox();
-    await page.mouse.click(box.x + box.width * 0.2, box.y + box.height / 2);
+    const sliders = page.locator('.menu-slider input');
+    const music = await sliders.nth(0).boundingBox();
+    await page.mouse.click(music.x + music.width * 0.2, music.y + music.height / 2);
     await page.waitForFunction(() => window.__game.music().volume < 0.4, null, { timeout: MENU_TIMEOUT });
+    const effects = await sliders.nth(1).boundingBox();
+    await page.mouse.click(effects.x + effects.width * 0.9, effects.y + effects.height / 2);
+    await page.waitForFunction(() => Number.parseInt(window.__game.menu().items[1].split(': ')[1]) >= 80, null, { timeout: MENU_TIMEOUT });
     await click(page, 'Back');
     await waitMenu(page, 'title');
 

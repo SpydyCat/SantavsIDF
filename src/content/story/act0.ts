@@ -5,6 +5,8 @@ export interface StoryBeat {
   lines: string[];
   /** How the card reads: narration, a machine's log, an official statement, or the motto. */
   style: 'narration' | 'terminal' | 'statement' | 'motto';
+  /** Rings the Rudolph bell once, after this many seconds on the card. */
+  bell?: number;
 }
 
 /**
@@ -37,6 +39,8 @@ export const ACT_0: readonly StoryBeat[] = [
   },
   {
     style: 'narration',
+    // The bell lands on the last line, as it fades in.
+    bell: 1.2,
     lines: [
       'Santa wakes up in the wreckage. The sleigh is in pieces. The sack, somehow, is not.',
       'Rudolph is lying a little way off, in the dust. His nose is still glowing, faintly.',

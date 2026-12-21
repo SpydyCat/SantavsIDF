@@ -39,6 +39,9 @@ export interface PanelSpec {
 }
 
 /** What the smoke tests can read about the panel on top. */
+/** The cues a menu asks for; the engine maps them to sound effects. */
+export type MenuSound = 'move' | 'confirm' | 'back';
+
 export interface MenuState {
   id: string;
   items: string[];
@@ -68,6 +71,7 @@ export class MenuStack {
   constructor(
     parent: HTMLElement,
     private readonly input: Input,
+    private readonly sound: (sound: MenuSound) => void = () => {},
   ) {
     this.root = div('menus');
     parent.append(this.root);
@@ -85,7 +89,7 @@ export class MenuStack {
   push(spec: PanelSpec): void {
     this.input.flush();
     this.panels.at(-1)?.setVisible(false);
-    const panel = new Panel(spec, () => this.back());
+    const panel = new Panel(spec, () => this.back(), this.sound);
     this.panels.push(panel);
     this.root.append(panel.el);
     this.version++;
@@ -126,6 +130,7 @@ export class MenuStack {
   private back(): void {
     const onBack = this.panels.at(-1)?.spec.onBack;
     if (onBack === null) return;
+    this.sound('back');
     if (onBack) onBack();
     else this.pop();
   }
@@ -142,6 +147,7 @@ class Panel {
   constructor(
     readonly spec: PanelSpec,
     private readonly back: () => void,
+    private readonly sound: (sound: MenuSound) => void,
   ) {
     this.el = div(`menu-panel menu-${spec.id}${spec.className ? ` ${spec.className}` : ''}`);
     const card = div('menu-card');
@@ -214,7 +220,7 @@ class Panel {
       this.body.scrollTop += delta * SCROLL_STEP;
       return;
     }
-    if (count > 0) this.setFocus((this.focused + delta + count) % count);
+    if (count > 1) this.focus((this.focused + delta + count) % count);
   }
 
   private adjust(direction: number): void {
@@ -225,7 +231,16 @@ class Panel {
 
   private activate(index: number): void {
     const item = this.spec.items[index];
-    if (item?.kind === 'button' && !this.locked) item.onSelect();
+    if (item?.kind !== 'button' || this.locked) return;
+    this.sound('confirm');
+    item.onSelect();
+  }
+
+  /** Moves the focus because the player did, with a tick. */
+  private focus(index: number): void {
+    if (index === this.focused) return;
+    this.setFocus(index);
+    this.sound('move');
   }
 
   private setFocus(index: number): void {
@@ -239,6 +254,7 @@ class Panel {
     if (clamped === item.value) return;
     item.value = clamped;
     item.onChange(clamped);
+    this.sound('move');
     const row = this.rows[index];
     const range = row?.querySelector('input');
     if (range) range.value = String(clamped);
@@ -249,7 +265,7 @@ class Panel {
   private buttonRow(item: ButtonItem, index: number): HTMLDivElement {
     const row = text('menu-item', item.label);
     row.setAttribute('role', 'button');
-    row.addEventListener('pointerenter', () => this.setFocus(index));
+    row.addEventListener('pointerenter', () => this.focus(index));
     row.addEventListener('click', () => this.activate(index));
     return row;
   }
@@ -265,7 +281,7 @@ class Panel {
     range.tabIndex = -1;
     range.addEventListener('input', () => this.setSlider(item, index, Number(range.value)));
     row.append(text('menu-slider-label', item.label), range, text('menu-slider-value', item.format(item.value)));
-    row.addEventListener('pointerenter', () => this.setFocus(index));
+    row.addEventListener('pointerenter', () => this.focus(index));
     return row;
   }
 }

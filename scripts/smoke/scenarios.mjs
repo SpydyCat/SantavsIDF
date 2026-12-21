@@ -1,6 +1,7 @@
 // Smoke scenarios. Each one gets a fresh page with the game already booted.
 // ctx: { page, assert, waitSteps, shot }
 
+import { audio } from './audioRun.mjs';
 import { bossRespawn, bossRun } from './bossRun.mjs';
 import { levelRespawn, levelRun } from './levelRun.mjs';
 import { menusGamepad, menusKeyboard, menusMouse } from './menuRun.mjs';
@@ -368,6 +369,7 @@ export const scenarios = [
   menusKeyboard,
   menusMouse,
   menusGamepad,
+  audio,
 ];
 
 function nearest(enemies, santa) {

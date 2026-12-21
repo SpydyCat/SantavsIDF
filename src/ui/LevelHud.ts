@@ -11,6 +11,8 @@ export interface LevelHudOptions {
   boss?: boolean;
   /** The on-screen pause button, so the mouse alone can pause. */
   onPause?: () => void;
+  /** The banner opens on a new announcement (not on each line queued behind it): the PA chime. */
+  onBannerOpen?: () => void;
 }
 
 /**
@@ -27,8 +29,10 @@ export class LevelHud {
   /** Seconds the current PA line has been up. */
   private paAge = 0;
   private toastLeft = 0;
+  private readonly onBannerOpen: () => void;
 
   constructor(parent: HTMLElement, title: string, options: LevelHudOptions = {}) {
+    this.onBannerOpen = options.onBannerOpen ?? (() => {});
     this.root = div(options.boss ? 'level-hud boss' : 'level-hud');
     const panel = div('level-objective-panel');
     const name = div('level-name');
@@ -93,6 +97,7 @@ export class LevelHud {
     const waiting = this.paQueue.length > 0;
     if (this.paAge >= PA_TIME || (waiting && (this.pa.hidden || this.paAge >= PA_MIN_TIME))) {
       const next = this.paQueue.shift();
+      if (next !== undefined && this.pa.hidden) this.onBannerOpen();
       this.pa.hidden = next === undefined;
       if (next !== undefined) this.paText.textContent = next;
       this.paAge = 0;

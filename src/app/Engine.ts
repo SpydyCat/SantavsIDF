@@ -1,13 +1,17 @@
 import { AssetLibrary } from '../assets/AssetLibrary';
 import { Music } from '../audio/Music';
+import { Sfx, installAudioHook } from '../audio/Sfx';
+import type { SoundId } from '../audio/sounds';
 import { Input } from '../core/Input';
 import { CameraRig } from '../render/CameraRig';
 import { GameRenderer } from '../render/Renderer';
 import { Stage } from '../render/Stage';
-import { MenuStack } from '../ui/MenuStack';
+import { type MenuSound, MenuStack } from '../ui/MenuStack';
 import { SaveStore, browserStorage } from './save';
 
-/** The long-lived pieces every screen shares: renderer, scene, camera, input, assets, music, menus and the save. */
+const MENU_SOUNDS: Record<MenuSound, SoundId> = { move: 'uiMove', confirm: 'uiConfirm', back: 'uiBack' };
+
+/** The long-lived pieces every screen shares: renderer, scene, camera, input, assets, music, sound effects, menus and the save. */
 export interface Engine {
   readonly canvas: HTMLCanvasElement;
   readonly uiRoot: HTMLElement;
@@ -17,6 +21,7 @@ export interface Engine {
   readonly input: Input;
   readonly assets: AssetLibrary;
   readonly music: Music;
+  readonly sfx: Sfx;
   readonly menus: MenuStack;
   readonly save: SaveStore;
 }
@@ -26,6 +31,9 @@ export function createEngine(canvas: HTMLCanvasElement, uiRoot: HTMLElement): En
   const rig = new CameraRig(window.innerWidth / window.innerHeight);
   const input = new Input({ keys: window, pointer: canvas, gamepads: () => navigator.getGamepads?.() ?? [] });
   const save = new SaveStore(browserStorage());
+  const { settings } = save.data;
+  const sfx = new Sfx(settings.sfxVolume);
+  installAudioHook(sfx);
   const engine: Engine = {
     canvas,
     uiRoot,
@@ -34,8 +42,9 @@ export function createEngine(canvas: HTMLCanvasElement, uiRoot: HTMLElement): En
     rig,
     input,
     assets: new AssetLibrary(),
-    music: new Music(save.data.settings.musicVolume),
-    menus: new MenuStack(uiRoot, input),
+    music: new Music(settings.musicVolume),
+    sfx,
+    menus: new MenuStack(uiRoot, input, (sound) => sfx.play(MENU_SOUNDS[sound])),
     save,
   };
   const resize = (): void => {

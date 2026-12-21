@@ -1,6 +1,7 @@
 import creditsText from '../../Credits.txt?raw';
-import { type PanelSpec, button } from '../ui/MenuStack';
+import { type PanelSpec, type SliderItem, button } from '../ui/MenuStack';
 import type { Engine } from './Engine';
+import type { Settings } from './save';
 
 /** Matches the bindings in src/core/Input.ts. */
 const CONTROLS: readonly [action: string, keyboardMouse: string, gamepad: string][] = [
@@ -20,21 +21,28 @@ export function settingsPanel(engine: Engine): PanelSpec {
     id: 'settings',
     title: 'SETTINGS',
     items: [
-      {
-        kind: 'slider',
-        label: 'Music volume',
-        value: Math.round(engine.save.data.settings.musicVolume * 100),
-        min: 0,
-        max: 100,
-        step: 5,
-        format: (value) => `${value}%`,
-        onChange: (value) => {
-          engine.music.volume = value / 100;
-          engine.save.setMusicVolume(value / 100);
-        },
-      },
+      percentSlider(engine, 'Music volume', 'musicVolume', (level) => (engine.music.volume = level)),
+      percentSlider(engine, 'Sound effects', 'sfxVolume', (level) => (engine.sfx.volume = level)),
+      percentSlider(engine, 'Screen shake', 'screenShake'),
       button('Back', () => engine.menus.pop()),
     ],
+  };
+}
+
+/** A 0 to 100% slider over one saved setting. `apply` puts the change into effect at once. */
+function percentSlider(engine: Engine, label: string, key: keyof Settings, apply?: (level: number) => void): SliderItem {
+  return {
+    kind: 'slider',
+    label,
+    value: Math.round(engine.save.data.settings[key] * 100),
+    min: 0,
+    max: 100,
+    step: 5,
+    format: (value) => `${value}%`,
+    onChange: (value) => {
+      apply?.(value / 100);
+      engine.save.setSetting(key, value / 100);
+    },
   };
 }
 

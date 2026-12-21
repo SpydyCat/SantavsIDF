@@ -47,9 +47,11 @@ A purpose-built, stylized boss set would be better than these stand-ins.
 
 ## Sound
 
+Every sound effect is currently synthesized in code (`src/audio/sounds.ts`), one recipe per sound. A recording can replace any recipe on its own; nothing else in the game needs to change.
+
 | Need | Where it's used | Notes |
 | ----- | ----- | ----- |
-| **Sleigh bells / jingle bells** | Sleigh-bell dash, Rudolph motif, UI | Nothing found under CC0 or CC-BY. |
-| **Santa voice lines** ("Ho ho ho", hurt, death) | Santa | Only generic male grunts exist (qubodup, CC0). |
+| **Sleigh bells / jingle bells** | Sleigh-bell dash, Rudolph motif, UI | Nothing found under CC0 or CC-BY. Synthesized FM bells stand in for now; a real recording of a single sleigh bell would most improve the Rudolph motif. |
+| **Santa voice lines** ("Ho ho ho", hurt, death) | Santa | Only generic male grunts exist (qubodup, CC0). The synthesized hurt and down sounds have no voice. |
 | **Kenney "Impact Sounds"** | Hits and impacts | CC0, but kenney.nl refused scripted downloads. Download by hand: https://kenney.nl/assets/impact-sounds |
 | **Kenney "Space Kit"** (newer GLB version) | Radar, antennas, sci-fi props | CC0, same download problem. Download by hand: https://kenney.nl/assets/space-kit |

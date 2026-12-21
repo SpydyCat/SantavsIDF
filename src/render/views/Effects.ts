@@ -1,4 +1,4 @@
-import { BoxGeometry, type Material, Mesh, type Object3D, RingGeometry, SphereGeometry } from 'three';
+import { BoxGeometry, type BufferGeometry, type Material, Mesh, type Object3D, RingGeometry, SphereGeometry } from 'three';
 import type { Vec2 } from '../../core/math';
 import { SHOT_HEIGHT } from '../../game/aim';
 import { toonMaterial } from '../toon';
@@ -17,8 +17,29 @@ const blastGeometry = new SphereGeometry(1, 16, 12);
 const ringGeometry = new RingGeometry(0.85, 1, 48);
 ringGeometry.rotateX(-Math.PI / 2);
 const confettiGeometry = new BoxGeometry(0.13, 0.02, 0.13);
+const sparkGeometry = new BoxGeometry(0.07, 0.07, 0.07);
 const CONFETTI_COLORS = [0xd62828, 0x2a9d8f, 0xf1c453, 0xf4efe6];
 const CONFETTI_PIECES = 8;
+const SPARK_COLORS = [0xffffff, 0xd9fbff];
+const GLINT_COLORS = [0xf1c453, 0xfff3c4];
+
+/** Small pieces thrown out from one point, falling under gravity as they fade. */
+interface Scatter {
+  geometry: BufferGeometry;
+  colors: readonly number[];
+  count: number;
+  /** Outward speed, in units per second. */
+  speed: number;
+  /** Upward speed at the start; gravity pulls it down. */
+  lift: number;
+  duration: number;
+  /** Glowing pieces (sparks, glints) rather than painted ones (confetti). */
+  glow: boolean;
+}
+
+const CONFETTI: Scatter = { geometry: confettiGeometry, colors: CONFETTI_COLORS, count: CONFETTI_PIECES, speed: 2.2, lift: 1.6, duration: 0.7, glow: false };
+const SPARKS: Scatter = { geometry: sparkGeometry, colors: SPARK_COLORS, count: 6, speed: 4, lift: 1.2, duration: 0.25, glow: true };
+const GLINTS: Scatter = { geometry: sparkGeometry, colors: GLINT_COLORS, count: 5, speed: 1.2, lift: 2.2, duration: 0.45, glow: true };
 
 /** Short-lived visual effects (explosions, shockwaves). Purely cosmetic. */
 export class Effects {
@@ -87,19 +108,17 @@ export class Effects {
   /** A present shot out of the air: a grey burst and a scatter of wrapping paper. */
   intercept(pos: Vec2): void {
     this.puff(pos, SHOT_HEIGHT, 0.5);
-    for (let i = 0; i < CONFETTI_PIECES; i++) {
-      const heading = (i / CONFETTI_PIECES) * Math.PI * 2;
-      const vx = Math.sin(heading) * 2.2;
-      const vz = Math.cos(heading) * 2.2;
-      const material = toonMaterial(CONFETTI_COLORS[i % CONFETTI_COLORS.length]!, { transparent: true });
-      const mesh = new Mesh(confettiGeometry, material);
-      this.add(mesh, material, 0.7, (t) => {
-        const s = t * 0.7;
-        mesh.position.set(pos.x + vx * s, SHOT_HEIGHT + 1.6 * s - 4 * s * s, pos.z + vz * s);
-        mesh.rotation.set(s * 12 + i, s * 9, 0);
-        material.opacity = 1 - t * t;
-      });
-    }
+    this.scatter(pos, SHOT_HEIGHT, CONFETTI);
+  }
+
+  /** A hit glancing off a shield: a quick spray of white sparks. */
+  sparks(pos: Vec2): void {
+    this.scatter(pos, SHOT_HEIGHT, SPARKS);
+  }
+
+  /** Gold glints where Santa dashed from, or a pickup was taken. */
+  glints(pos: Vec2): void {
+    this.scatter(pos, 0.6, GLINTS);
   }
 
   /** A small puff of grey smoke: an interceptor or missile leaving its launcher. */
@@ -143,6 +162,24 @@ export class Effects {
         effect.dispose();
         this.active.splice(i, 1);
       }
+    }
+  }
+
+  private scatter(pos: Vec2, height: number, kind: Scatter): void {
+    const turn = Math.random() * Math.PI * 2;
+    for (let i = 0; i < kind.count; i++) {
+      const heading = turn + (i / kind.count) * Math.PI * 2;
+      const vx = Math.sin(heading) * kind.speed;
+      const vz = Math.cos(heading) * kind.speed;
+      const color = kind.colors[i % kind.colors.length]!;
+      const material = toonMaterial(color, kind.glow ? { emissive: color, emissiveIntensity: 0.9, transparent: true } : { transparent: true });
+      const mesh = new Mesh(kind.geometry, material);
+      this.add(mesh, material, kind.duration, (t) => {
+        const s = t * kind.duration;
+        mesh.position.set(pos.x + vx * s, height + kind.lift * s - 4 * s * s, pos.z + vz * s);
+        mesh.rotation.set(s * 12 + i, s * 9, 0);
+        material.opacity = 1 - t * t;
+      });
     }
   }
 

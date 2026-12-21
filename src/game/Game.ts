@@ -125,6 +125,7 @@ export class Game {
     const santa = this.santa;
     santa.update(dt, controls, this.solids);
     this.keepBehindBarriers();
+    if (santa.justDashed) this.emit({ type: 'santaDashed', pos: { ...santa.pos } });
 
     if (santa.alive) {
       const aim = controls.aim ?? fromAngle(santa.facing);

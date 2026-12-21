@@ -1,12 +1,15 @@
 import { type StageId, isStageId, laterStage } from './campaign';
 
 const SAVE_KEY = 'santa-vs-idf/save';
-export const DEFAULT_MUSIC_VOLUME = 0.45;
-
+/** Every setting is a level from 0 to 1. */
 export interface Settings {
-  /** 0 to 1. */
   musicVolume: number;
+  sfxVolume: number;
+  /** Scales the camera shake; 0 turns it off. */
+  screenShake: number;
 }
+
+export const DEFAULT_SETTINGS: Readonly<Settings> = { musicVolume: 0.45, sfxVolume: 0.7, screenShake: 1 };
 
 export interface Progress {
   /** The furthest stage started. "Continue" starts it again; null before the first game. */
@@ -29,7 +32,7 @@ export interface KeyValueStore {
 
 export function defaultSave(): SaveData {
   return {
-    settings: { musicVolume: DEFAULT_MUSIC_VOLUME },
+    settings: { ...DEFAULT_SETTINGS },
     progress: { reached: null, memories: [], sliceComplete: false },
   };
 }
@@ -40,8 +43,10 @@ export function parseSave(raw: string | null): SaveData {
   const data = parseJson(raw);
   const settings = record(data?.settings);
   const progress = record(data?.progress);
-  const volume = settings?.musicVolume;
-  if (typeof volume === 'number' && Number.isFinite(volume)) save.settings.musicVolume = clamp01(volume);
+  for (const key of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
+    const value = settings?.[key];
+    if (typeof value === 'number' && Number.isFinite(value)) save.settings[key] = clamp01(value);
+  }
   if (isStageId(progress?.reached)) save.progress.reached = progress.reached;
   if (Array.isArray(progress?.memories)) {
     save.progress.memories = [...new Set(progress.memories.filter((m): m is string => typeof m === 'string'))];
@@ -65,8 +70,8 @@ export class SaveStore {
     return this.current;
   }
 
-  setMusicVolume(volume: number): void {
-    this.current.settings.musicVolume = clamp01(volume);
+  setSetting(key: keyof Settings, value: number): void {
+    this.current.settings[key] = clamp01(value);
     this.write();
   }
 

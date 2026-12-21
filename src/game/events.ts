@@ -21,6 +21,7 @@ export type GameEvent =
   | { type: 'bark'; enemyId: number; text: string }
   | { type: 'santaHit'; damage: number }
   | { type: 'santaDied' }
+  | { type: 'santaDashed'; pos: Vec2 }
   | { type: 'pickup'; kind: PickupKind; pos: Vec2 }
   | { type: 'silentNight'; pos: Vec2 }
   | { type: 'hookFired' }

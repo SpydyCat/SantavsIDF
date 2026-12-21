@@ -1,3 +1,4 @@
+import { rudolphMotif } from '../audio/motif';
 import { ironDomeEnding } from '../content/bosses/ironDome';
 import type { BossDebugHook } from '../debug';
 import { type IronDomeDefinition, IronDomeRunner } from '../game/IronDomeRunner';
@@ -10,6 +11,8 @@ import { pathQuery } from './pathQuery';
 import { runPlay } from './playLoop';
 
 const PHASE_NAMES = ['LAUNCHER BATTERIES', 'MOBILE RADAR', 'THE DOME'];
+/** Seconds after the ending card opens before the Rudolph bell, once the level-complete fanfare has finished. */
+const ENDING_BELL_DELAY = 1.6;
 
 /** The whole arena stays readable: a wider view, leaning toward the dome. */
 const BOSS_VIEW = { width: 30, depth: 19 };
@@ -27,7 +30,12 @@ export function startBoss(engine: Engine, fight: IronDomeDefinition, exits: Stag
     { retry: 'Restart phase', gameOverBody: 'The Dome thanks you for your contribution to its budget.' },
     exits,
   );
-  const hud = new LevelHud(engine.uiRoot, 'BOSS', { speaker: 'IRON DOME', boss: true, onPause: () => menus.pause() });
+  const hud = new LevelHud(engine.uiRoot, 'BOSS', {
+    speaker: 'IRON DOME',
+    boss: true,
+    onPause: () => menus.pause(),
+    onBannerOpen: () => engine.sfx.play('paChime'),
+  });
   const bossHud = new BossHud(engine.uiRoot, fight.title, PHASE_NAMES);
   const { music } = engine;
   music.play(fight.music);
@@ -50,6 +58,8 @@ export function startBoss(engine: Engine, fight: IronDomeDefinition, exits: Stag
         break;
       case 'levelComplete':
         menus.complete('THE DOME CRACKED', ironDomeEnding(runner.spend), { deaths: runner.deaths, spend: runner.spend });
+        // The ending card waits for a red glow that does not come; the bell rings after the fanfare.
+        rudolphMotif(music, engine.sfx, ENDING_BELL_DELAY);
         break;
       default:
         break;
@@ -89,7 +99,7 @@ export function startBoss(engine: Engine, fight: IronDomeDefinition, exits: Stag
     },
     pathDirection: (x, z) => paths(runner.game, { x, z }),
     announcements: () => [...announcements],
-    music: () => ({ track: music.track, playing: music.playing }),
+    music: () => ({ track: music.track, playing: music.playing, fade: music.fadeLevel }),
   };
 
   const stopPlay = runPlay(engine, missionSource(runner, engine), {

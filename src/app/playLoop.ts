@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import type { Action, InputFrame } from '../core/Input';
 import { FixedStepClock, runAnimationLoop } from '../core/Loop';
 import { type Vec2, add, distance, lerpVec, scale } from '../core/math';
+import { soundsFor } from '../audio/gameSounds';
 import { type ArenaDebugHook, installDebugHook } from '../debug';
 import type { Blast } from '../entities/Blast';
 import { JAMMER } from '../entities/devices';
@@ -9,6 +10,7 @@ import type { Enemy } from '../entities/Enemy';
 import { SHOT_HEIGHT, aimDirection } from '../game/aim';
 import type { Game, PlayerControls, ScreenTest } from '../game/Game';
 import type { PlayEvent } from '../game/Mission';
+import { Shake, juiceFor } from '../render/juice';
 import { type Projector, cameraProjector } from '../render/projection';
 import { WorldView } from '../render/views/WorldView';
 import { BarkBubbles } from '../ui/BarkBubbles';
@@ -20,6 +22,8 @@ import type { Engine } from './Engine';
 const AIM_LEAD = 1.8;
 /** Alerted enemies farther than this from Santa get no off-screen arrow. */
 const THREAT_RANGE = 24;
+/** Sounds at the screen edge pan this far toward that side. */
+const PAN_WIDTH = 0.7;
 
 /** What the play loop runs: a bare Game (sandboxes) or a level on top of one. */
 export interface PlaySource {
@@ -79,7 +83,7 @@ const NOTHING_PRESSED: ReadonlySet<Action> = new Set();
  * everything it drew.
  */
 export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {}): () => void {
-  const { stage, rig, renderer, input, assets, uiRoot } = engine;
+  const { stage, rig, renderer, input, assets, uiRoot, sfx } = engine;
   const worldView = new WorldView(stage.scene, source.game, assets);
   const hud = new Hud(uiRoot);
   const threats = new ThreatIndicators(uiRoot);
@@ -96,6 +100,10 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
   const eventCounts: Record<string, number> = {};
   const empPulses: string[] = [];
   let offscreenAttacks = 0;
+  const shake = new Shake();
+  /** Seconds the simulation still holds still after a heavy hit. */
+  let hitStop = 0;
+  const held = { count: 0, seconds: 0 };
 
   const debug: ArenaDebugHook = {
     ...arenaDebug(() => source.game, rig.camera),
@@ -104,6 +112,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     eventCounts: () => ({ ...eventCounts }),
     empPulses: () => [...empPulses],
     menu: () => engine.menus.state(),
+    juice: () => ({ trauma: shake.trauma, hitStops: held.count, heldSeconds: held.seconds }),
     ...hooks.debug,
   };
   installDebugHook(debug);
@@ -113,6 +122,11 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     let pressedWhilePaused = NOTHING_PRESSED;
     if (source.paused) {
       pressedWhilePaused = input.sample().pressed;
+    } else if (hitStop > 0) {
+      // The held time is dropped, not owed: the world freezes, then carries on. Presses wait for the next step.
+      const used = Math.min(hitStop, elapsed);
+      hitStop -= used;
+      held.seconds += used;
     } else {
       clock.advance(elapsed, (dt) => {
         // A pause can begin partway through a frame's steps.
@@ -146,6 +160,13 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
         const speaker = game.enemies.find((enemy) => enemy.id === e.enemyId);
         if (speaker) barks.say(e.enemyId, e.text, speaker.pos);
       }
+      for (const cue of soundsFor(e)) sfx.play(cue.id, { pan: cue.pos ? project(cue.pos, 0).ndcX * PAN_WIDTH : 0 });
+      const juice = juiceFor(e, game.santa.pos);
+      shake.add(juice.shake);
+      if (juice.hitStop > hitStop) {
+        if (hitStop <= 0) held.count++;
+        hitStop = juice.hitStop;
+      }
     }
 
     // Camera and views run per rendered frame, blending between steps for smooth motion.
@@ -159,7 +180,8 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     threats.update(threatSources(game.enemies, game.blasts, game.santa.pos), project);
     barks.update(frameDt, (id) => game.enemies.find((e) => e.id === id)?.pos ?? null, project);
     hooks.onFrame?.({ dt: frameDt, events, pressedWhilePaused, project });
-    renderer.render(stage.scene, rig.camera);
+    const nudge = shake.update(frameDt, engine.save.data.settings.screenShake);
+    rig.drawShaken(nudge, () => renderer.render(stage.scene, rig.camera));
     debug.frames++;
     debug.ready = true;
   });
@@ -190,7 +212,7 @@ function controlsFrom(frame: InputFrame, aim: Vec2 | null): PlayerControls {
 function arenaDebug(
   current: () => Game,
   camera: Engine['rig']['camera'],
-): Omit<ArenaDebugHook, 'offscreenAttacks' | 'threatArrows' | 'eventCounts' | 'empPulses' | 'menu'> {
+): Omit<ArenaDebugHook, 'offscreenAttacks' | 'threatArrows' | 'eventCounts' | 'empPulses' | 'menu' | 'juice'> {
   return {
     mode: 'arena',
     ready: false,

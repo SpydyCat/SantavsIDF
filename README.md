@@ -4,7 +4,7 @@ A 3/4 top-down action shooter and political satire. Santa's sleigh is shot down 
 
 See [Design_Doc.md](Design_Doc.md) for the full design and [MILESTONES.md](MILESTONES.md) for the build plan and progress.
 
-**Status:** vertical slice in progress. It plays from start to finish: title screen, Act 0, the **EMP** level, **THE IRON DOME** boss, then the end-of-slice screen. Audio, juice and polish come next (see MILESTONES.md).
+**Status:** vertical slice in progress. It plays from start to finish: title screen, Act 0, the **EMP** level, **THE IRON DOME** boss, then the end-of-slice screen. It has synthesized sound effects, screen shake and hit-stop. Polish and a balance pass come next (see MILESTONES.md).
 
 ## Tech
 
@@ -35,7 +35,9 @@ npm run smoke      # builds, boots the game in headless Chrome, fails on console
 
 ## Playing
 
-The game opens on the title screen. **Start** plays Act 0 and then the slice. **Continue** restarts the furthest stage reached. Settings and progress are kept in the browser's `localStorage`. Esc, P, Start or the on-screen button pauses.
+The game opens on the title screen. **Start** plays Act 0 and then the slice. **Continue** restarts the furthest stage reached. Settings (music and sound-effect volume, screen shake) and progress are kept in the browser's `localStorage`. Esc, P, Start or the on-screen button pauses.
+
+Browsers keep a page silent until it is clicked or a key is pressed, so the sound starts on the first press. A gamepad button does not count for this.
 
 ## Levels and sandboxes
 
@@ -53,10 +55,10 @@ For development, a query string skips the title and jumps straight to a stage or
 ```
 Assets/        Music, models and sound effects (served as static files)
 src/app/       Engine setup, screen flow, the shared play loop, the title / story / level / boss screens, menus, the save
-src/audio/     Music
+src/audio/     Music, and the sound effects: synthesized recipes, the player, which event makes which sound
 src/assets/    Model manifest and loader (toon conversion, normalization)
 src/core/      Game loop, input, math helpers
-src/render/    Three.js renderer, toon shading, outlines, camera, entity views
+src/render/    Three.js renderer, toon shading, outlines, camera and screen shake, entity views, effects
 src/world/     Collision, level geometry, enemy pathfinding
 src/entities/  Santa, enemies, projectiles, pickups
 src/systems/   Cross-cutting gameplay systems (EMP, combat)

@@ -86,6 +86,26 @@ export class CameraRig {
   }
 
   /**
+   * Draws one frame with the whole picture shifted by `offset` in normalized
+   * screen units (screen shake), then puts the camera straight back. The
+   * shift is the same for every point, near or far, so its size alone bounds
+   * how far anything moves. The on-screen test and aiming always see the
+   * steady camera.
+   */
+  drawShaken(offset: { x: number; y: number }, draw: () => void): void {
+    if (offset.x === 0 && offset.y === 0) {
+      draw();
+      return;
+    }
+    // In a perspective projection these two terms add a constant to every projected x and y.
+    const m = this.camera.projectionMatrix.elements;
+    m[8] -= offset.x;
+    m[9] -= offset.y;
+    draw();
+    this.camera.updateProjectionMatrix();
+  }
+
+  /**
    * True if the ground point at the given height projects inside the frame,
    * shrunk on every side by `margin` (in normalized screen units, 0–1).
    */
