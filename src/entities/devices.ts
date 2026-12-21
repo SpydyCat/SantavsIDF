@@ -1,18 +1,24 @@
 import { type Vec2, distance } from '../core/math';
+import type { GameEvent } from '../game/events';
 import { Health } from './Health';
 import type { Hit } from './hits';
 
-export type DeviceKind = 'empCanister' | 'jammer' | 'relay';
+export type DeviceKind = 'empCanister' | 'jammer' | 'relay' | 'empBomb';
 
 /** What a device can do in the world. */
 export interface DeviceWorld {
   /** The no-off-screen-hits rule applies to enemy devices too. */
   isOnScreen(p: Vec2, height?: number): boolean;
   emitPulse(origin: Vec2, radius: number, source: DeviceKind): void;
+  emit(event: GameEvent): void;
+  /** True if a living enemy stands within `radius` of `p`. */
+  enemyWithin(p: Vec2, radius: number): boolean;
 }
 
 /** Seconds a device flashes when hit. */
 const HIT_FLASH = 0.1;
+/** How close (edge to edge) Santa must be to use a device. */
+export const INTERACT_REACH = 1.0;
 
 let nextDeviceId = 1;
 
@@ -37,6 +43,23 @@ export abstract class Device {
   get shootable(): boolean {
     return false;
   }
+
+  /** Whether bodies bump into it. */
+  get solid(): boolean {
+    return true;
+  }
+
+  /** What Santa can do with it right now ("Sabotage relay"), or null if nothing. */
+  get interactLabel(): string | null {
+    return null;
+  }
+
+  /** True if Santa, a circle at `pos`, can use it right now. */
+  inReach(pos: Vec2, radius: number): boolean {
+    return this.interactLabel !== null && distance(pos, this.pos) <= this.radius + radius + INTERACT_REACH;
+  }
+
+  interact(_world: DeviceWorld): void {}
 
   /** 0 → 1 while a pulse is charging (drawn as a ring filling on the ground), otherwise 0. */
   get charge(): number {
@@ -162,8 +185,6 @@ export const RELAY = {
   pulseRadius: 7,
   /** Seconds from sabotage to the overload pulse. */
   overload: 1.2,
-  /** How close (edge to edge) Santa must be to sabotage it. */
-  reach: 1.0,
 } as const;
 
 export type RelayState = 'active' | 'overloading' | 'sabotaged';
@@ -183,15 +204,21 @@ export class Relay extends Device {
     return this.state === 'overloading' ? 1 - this.timer / RELAY.overload : 0;
   }
 
-  /** True if Santa, a circle at `pos`, is close enough to sabotage it. */
-  inReach(pos: Vec2, radius: number): boolean {
-    return this.state === 'active' && distance(pos, this.pos) <= this.radius + radius + RELAY.reach;
+  override get interactLabel(): string | null {
+    return this.state === 'active' ? 'Sabotage relay' : null;
   }
 
-  sabotage(): void {
-    if (this.state !== 'active') return;
+  override interact(world: DeviceWorld): void {
+    if (!this.sabotage()) return;
+    world.emit({ type: 'relaySabotaged', deviceId: this.id, pos: { ...this.pos } });
+  }
+
+  /** Starts the overload. Returns false if it was already sabotaged. */
+  sabotage(): boolean {
+    if (this.state !== 'active') return false;
     this.state = 'overloading';
     this.timer = RELAY.overload;
+    return true;
   }
 
   override tick(dt: number, world: DeviceWorld): void {
@@ -201,5 +228,72 @@ export class Relay extends Device {
     if (this.timer > 0) return;
     this.state = 'sabotaged';
     world.emitPulse(this.pos, this.pulseRadius, this.kind);
+  }
+}
+
+export const EMP_BOMB = {
+  radius: 0.6,
+  /** Any enemy inside this radius stalls the charge. Drawn as the device's ring. */
+  contestRadius: 5,
+  /** Uncontested seconds from planting to armed. */
+  chargeTime: 36,
+  /** Big enough to blind the whole sector. */
+  detonationRadius: 60,
+} as const;
+
+export type EmpBombState = 'unplanted' | 'charging' | 'armed' | 'detonated';
+
+/**
+ * The EMP level's objective device. Santa plants it at the radar mast, holds
+ * the area while it charges (enemies nearby stall it), then detonates it.
+ */
+export class EmpBomb extends Device {
+  readonly kind = 'empBomb' as const;
+  readonly pulseRadius = EMP_BOMB.contestRadius;
+  state: EmpBombState = 'unplanted';
+  /** 0 → 1 while charging; 1 once armed. */
+  progress = 0;
+  /** True while an enemy inside the ring is stalling the charge. */
+  contested = false;
+
+  constructor(pos: Vec2) {
+    super(pos, EMP_BOMB.radius);
+  }
+
+  override get solid(): boolean {
+    return this.state !== 'unplanted';
+  }
+
+  override get charge(): number {
+    // Never quite 0 while charging, so the ring shows from the moment it is planted.
+    return this.state === 'charging' ? Math.max(0.01, this.progress) : 0;
+  }
+
+  override get interactLabel(): string | null {
+    if (this.state === 'unplanted') return 'Plant the EMP device';
+    if (this.state === 'armed') return 'Detonate';
+    return null;
+  }
+
+  override interact(world: DeviceWorld): void {
+    if (this.state === 'unplanted') {
+      this.state = 'charging';
+      world.emit({ type: 'empPlanted', pos: { ...this.pos } });
+    } else if (this.state === 'armed') {
+      this.state = 'detonated';
+      world.emitPulse(this.pos, EMP_BOMB.detonationRadius, this.kind);
+      world.emit({ type: 'empDetonated', pos: { ...this.pos } });
+    }
+  }
+
+  override tick(dt: number, world: DeviceWorld): void {
+    super.tick(dt, world);
+    if (this.state !== 'charging') return;
+    this.contested = world.enemyWithin(this.pos, EMP_BOMB.contestRadius);
+    if (this.contested) return;
+    this.progress = Math.min(1, this.progress + dt / EMP_BOMB.chargeTime);
+    if (this.progress < 1) return;
+    this.state = 'armed';
+    world.emit({ type: 'empArmed', pos: { ...this.pos } });
   }
 }

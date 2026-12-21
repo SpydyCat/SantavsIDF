@@ -1,5 +1,7 @@
 import { createEngine } from './app/Engine';
+import { startLevel } from './app/levelScreen';
 import { ALL_MODEL_KEYS } from './assets/manifest';
+import { EMP_LEVEL } from './content/levels/emp';
 import { ARENA_VARIANTS, type ArenaVariant, startArena } from './sandbox/arena';
 import { startGallery } from './sandbox/gallery';
 import { LoadingScreen } from './ui/LoadingScreen';
@@ -19,8 +21,10 @@ async function boot(): Promise<void> {
   }
   loading.dispose();
 
-  const sandbox = new URLSearchParams(window.location.search).get('sandbox');
-  if (sandbox === 'gallery') startGallery(engine);
+  const params = new URLSearchParams(window.location.search);
+  const sandbox = params.get('sandbox');
+  if (params.get('level') === 'emp') startLevel(engine, EMP_LEVEL);
+  else if (sandbox === 'gallery') startGallery(engine);
   else startArena(engine, isArenaVariant(sandbox) ? sandbox : 'dummies');
 }
 

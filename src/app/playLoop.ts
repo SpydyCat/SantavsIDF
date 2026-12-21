@@ -1,0 +1,226 @@
+import { Vector3 } from 'three';
+import type { Action, InputFrame } from '../core/Input';
+import { FixedStepClock, runAnimationLoop } from '../core/Loop';
+import { type Vec2, add, distance, lerpVec, scale } from '../core/math';
+import { type ArenaDebugHook, installDebugHook } from '../debug';
+import type { Blast } from '../entities/Blast';
+import { JAMMER } from '../entities/devices';
+import type { Enemy } from '../entities/Enemy';
+import { SHOT_HEIGHT, aimDirection } from '../game/aim';
+import type { Game, PlayerControls, ScreenTest } from '../game/Game';
+import type { PlayEvent } from '../game/LevelRunner';
+import { type Projector, cameraProjector } from '../render/projection';
+import { WorldView } from '../render/views/WorldView';
+import { BarkBubbles } from '../ui/BarkBubbles';
+import { Hud } from '../ui/Hud';
+import { type ThreatSource, ThreatIndicators } from '../ui/ThreatIndicators';
+import type { Engine } from './Engine';
+
+/** How far the camera leans toward where Santa is aiming, in world units. */
+const AIM_LEAD = 1.8;
+/** Alerted enemies farther than this from Santa get no off-screen arrow. */
+const THREAT_RANGE = 24;
+
+/** What the play loop runs: a bare Game (sandboxes) or a level on top of one. */
+export interface PlaySource {
+  /** The current simulation. A level replaces it when Santa respawns. */
+  readonly game: Game;
+  /** True while the simulation should not advance (a memory scene, the level-complete card). */
+  readonly paused: boolean;
+  update(dt: number, controls: PlayerControls, screen: ScreenTest): void;
+  drainEvents(): PlayEvent[];
+}
+
+/** A sandbox: just the Game, never paused. */
+export function gameSource(game: Game): PlaySource {
+  return {
+    game,
+    paused: false,
+    update: (dt, controls, screen) => game.step(dt, controls, screen),
+    drainEvents: () => game.drainEvents(),
+  };
+}
+
+export interface PlayFrame {
+  /** Real seconds since the last frame (clamped). */
+  dt: number;
+  events: readonly PlayEvent[];
+  /** Actions pressed this frame while paused (for menus and scenes over the game). */
+  pressedWhilePaused: ReadonlySet<Action>;
+  project: Projector;
+}
+
+export interface PlayHooks {
+  /** Runs every rendered frame, after the world view and HUD have updated. */
+  onFrame?(frame: PlayFrame): void;
+  /** Extra fields for the window debug hook. */
+  debug?: object;
+}
+
+const NOTHING_PRESSED: ReadonlySet<Action> = new Set();
+
+/**
+ * The in-game loop shared by the sandboxes and the levels: fixed-step
+ * simulation, camera, world view, HUD, threat arrows, barks and the debug
+ * hook that smoke tests read.
+ */
+export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {}): void {
+  const { stage, rig, renderer, input, assets, uiRoot } = engine;
+  const worldView = new WorldView(stage.scene, source.game, assets);
+  const hud = new Hud(uiRoot);
+  const threats = new ThreatIndicators(uiRoot);
+  const barks = new BarkBubbles(uiRoot);
+  const project = cameraProjector(rig.camera);
+  let game = source.game;
+  rig.snapTo(game.santa.pos);
+
+  let aim: Vec2 | null = null;
+  const screen: ScreenTest = { isOnScreen: (p, height) => rig.isOnScreen(p, height) };
+  const eventCounts: Record<string, number> = {};
+  const empPulses: string[] = [];
+  let offscreenAttacks = 0;
+
+  const debug: ArenaDebugHook = {
+    ...arenaDebug(() => source.game, rig.camera),
+    offscreenAttacks: () => offscreenAttacks,
+    threatArrows: () => threats.visibleCount,
+    eventCounts: () => ({ ...eventCounts }),
+    empPulses: () => [...empPulses],
+    ...hooks.debug,
+  };
+  installDebugHook(debug);
+
+  const clock = new FixedStepClock();
+  runAnimationLoop((elapsed) => {
+    let pressedWhilePaused = NOTHING_PRESSED;
+    if (source.paused) {
+      pressedWhilePaused = input.sample().pressed;
+    } else {
+      debug.steps += clock.advance(elapsed, (dt) => {
+        const frame = input.sample();
+        aim = aimDirection(frame.aim, source.game.santa.pos, rig);
+        source.update(dt, controlsFrom(frame, aim), screen);
+      });
+    }
+
+    if (source.game !== game) {
+      game = source.game;
+      rig.snapTo(game.santa.pos);
+    }
+
+    // The camera has not moved since these steps ran, so this re-checks each attack against the frame they happened in.
+    const events = source.drainEvents();
+    for (const e of events) {
+      eventCounts[e.type] = (eventCounts[e.type] ?? 0) + 1;
+      if (e.type === 'enemyAttack' && !rig.isOnScreen(e.pos, e.height)) offscreenAttacks++;
+      if (e.type === 'empPulse') {
+        empPulses.push(e.source);
+        if (e.source === 'jammer' && !rig.isOnScreen(e.pos, JAMMER.screenHeight)) offscreenAttacks++;
+      }
+      if (e.type === 'bark') {
+        const speaker = game.enemies.find((enemy) => enemy.id === e.enemyId);
+        if (speaker) barks.say(e.enemyId, e.text, speaker.pos);
+      }
+    }
+
+    // Camera and views run per rendered frame, blending between steps for smooth motion.
+    const frameDt = Math.min(elapsed, 0.1);
+    const alpha = source.paused ? 1 : clock.alpha;
+    const santaPos = lerpVec(game.santa.prevPos, game.santa.pos, alpha);
+    rig.update(frameDt, aim ? add(santaPos, scale(aim, AIM_LEAD)) : santaPos);
+    stage.follow(rig.focusPoint);
+    worldView.update(game, alpha, frameDt, events);
+    hud.update(game);
+    threats.update(threatSources(game.enemies, game.blasts, game.santa.pos), project);
+    barks.update(frameDt, (id) => game.enemies.find((e) => e.id === id)?.pos ?? null, project);
+    hooks.onFrame?.({ dt: frameDt, events, pressedWhilePaused, project });
+    renderer.render(stage.scene, rig.camera);
+    debug.frames++;
+    debug.ready = true;
+  });
+}
+
+function controlsFrom(frame: InputFrame, aim: Vec2 | null): PlayerControls {
+  return {
+    move: frame.move,
+    aim,
+    dash: frame.pressed.has('dash'),
+    firing: frame.firing,
+    hook: frame.pressed.has('hook'),
+    special: frame.pressed.has('special'),
+    interact: frame.pressed.has('interact'),
+  };
+}
+
+/** The read-only debug fields (plus the two testing cheats) that only need the current Game. */
+function arenaDebug(
+  current: () => Game,
+  camera: Engine['rig']['camera'],
+): Omit<ArenaDebugHook, 'offscreenAttacks' | 'threatArrows' | 'eventCounts' | 'empPulses'> {
+  return {
+    mode: 'arena',
+    ready: false,
+    frames: 0,
+    steps: 0,
+    santa: () => {
+      const santa = current().santa;
+      return {
+        x: santa.pos.x,
+        z: santa.pos.z,
+        facing: santa.facing,
+        dashing: santa.isDashing,
+        invulnerable: santa.isInvulnerable,
+        dashCooldown: santa.dashCooldownFraction,
+        hp: santa.health.current,
+        scrambled: santa.scrambled,
+        alive: santa.alive,
+      };
+    },
+    enemies: () =>
+      current().enemies.map((e) => ({
+        id: e.id,
+        type: e.type,
+        x: e.pos.x,
+        z: e.pos.z,
+        hp: e.health.current,
+        stunned: e.stunned,
+        alerted: e.alerted,
+        state: 'state' in e ? String(e.state) : '',
+      })),
+    devices: () =>
+      current().devices.map((d) => ({
+        id: d.id,
+        kind: d.kind,
+        x: d.pos.x,
+        z: d.pos.z,
+        charge: d.charge,
+        state: 'state' in d ? String(d.state) : '',
+      })),
+    interactPrompt: () => current().interactTarget() !== null,
+    pickups: () => current().pickups.length,
+    blasts: () => current().blasts.length,
+    spirit: () => current().spirit.value,
+    hookState: () => current().hook.state,
+    toScreen: (x, z) => {
+      const p = new Vector3(x, SHOT_HEIGHT, z).project(camera);
+      return { x: ((p.x + 1) / 2) * window.innerWidth, y: ((1 - p.y) / 2) * window.innerHeight };
+    },
+    fillSpirit: () => current().spirit.add(1000),
+    heal: () => {
+      const santa = current().santa;
+      if (santa.alive) santa.health.heal(santa.health.max);
+    },
+  };
+}
+
+/** Alerted enemies within range, and every pending blast. The arrows themselves only show for the off-screen ones. */
+function threatSources(enemies: readonly Enemy[], blasts: readonly Blast[], santa: Vec2): ThreatSource[] {
+  const sources: ThreatSource[] = [];
+  for (const e of enemies) {
+    if (e.alive && e.alerted && distance(e.pos, santa) <= THREAT_RANGE) {
+      sources.push({ pos: e.pos, height: e.screenHeight, kind: 'enemy' });
+    }
+  }
+  for (const b of blasts) sources.push({ pos: b.pos, height: 0, kind: 'blast' });
+  return sources;
+}

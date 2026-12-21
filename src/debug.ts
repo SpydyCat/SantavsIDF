@@ -4,7 +4,7 @@
  * single-player game) it only reads state.
  */
 export interface BaseDebugHook {
-  /** Which screen is running ("arena", "gallery"). */
+  /** Which screen is running ("arena", "level", "gallery"). */
   mode: string;
   /** True once the first frame has rendered. */
   ready: boolean;
@@ -26,6 +26,7 @@ export interface ArenaDebugHook extends BaseDebugHook {
     hp: number;
     /** Hit by an EMP: presents fizzle and spray. */
     scrambled: boolean;
+    alive: boolean;
   };
   enemies(): {
     id: number;
@@ -74,9 +75,34 @@ export interface ArenaDebugHook extends BaseDebugHook {
   heal(): void;
 }
 
+/** The EMP level (?level=emp) adds its progress and a path query for the scripted playthrough. */
+export interface LevelDebugHook extends ArenaDebugHook {
+  level(): {
+    step: string;
+    objective: string;
+    relaysDone: number;
+    checkpoint: string;
+    deaths: number;
+    memoriesFound: number;
+    /** 0 → 1 while the EMP device charges. */
+    charge: number;
+    contested: boolean;
+    sceneOpen: boolean;
+  };
+  /**
+   * Unit direction Santa should walk to reach (x, z) around walls, or null if
+   * he is there or cannot get there. A path query only; it changes nothing.
+   */
+  pathDirection(x: number, z: number): { x: number; z: number } | null;
+  /** Every PA line so far, in order. */
+  announcements(): string[];
+  signsVisible(): number;
+  music(): { track: string; playing: boolean };
+}
+
 declare global {
   interface Window {
-    __game?: BaseDebugHook & Partial<ArenaDebugHook>;
+    __game?: BaseDebugHook & Partial<LevelDebugHook>;
   }
 }
 

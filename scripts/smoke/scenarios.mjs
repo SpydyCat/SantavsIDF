@@ -1,6 +1,8 @@
 // Smoke scenarios. Each one gets a fresh page with the game already booted.
 // ctx: { page, assert, waitSteps, shot }
 
+import { levelRespawn, levelRun } from './levelRun.mjs';
+
 export const scenarios = [
   {
     // Asset check: every manifest model loads (no 404s, no loader errors) and renders.
@@ -343,6 +345,8 @@ export const scenarios = [
       await shot('emp-jammer-down');
     },
   },
+  levelRespawn,
+  levelRun,
 ];
 
 function nearest(enemies, santa) {

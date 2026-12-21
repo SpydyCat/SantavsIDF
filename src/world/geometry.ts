@@ -2,8 +2,11 @@ import type { ModelKey } from '../assets/manifest';
 import type { Vec2 } from '../core/math';
 import { type Box, boxAt } from './collision';
 
-/** How a solid is drawn. Fences block movement but are see-through and let shots pass. */
-export type SolidStyle = 'wall' | 'crate' | 'fence';
+/**
+ * How a solid is drawn. Fences block movement but are see-through and let
+ * shots pass. Gates are force fields that switch off during the level.
+ */
+export type SolidStyle = 'wall' | 'crate' | 'fence' | 'gate';
 
 /** A solid piece of level geometry: its collision box plus what it looks like. */
 export interface Solid {
@@ -13,6 +16,8 @@ export interface Solid {
   style: SolidStyle;
   /** Model drawn in place of a plain box, stretched to fill the box exactly (fences are tiled). */
   model?: ModelKey;
+  /** Set on the pieces of a gate, so the level can open it (see Game.openGate). */
+  gate?: string;
 }
 
 export interface LevelGeometry {
@@ -40,6 +45,11 @@ export function prop(model: ModelKey, cx: number, cz: number, width: number, dep
 /** A chain-link fence: blocks walking, not shots or sight. */
 export function fence(cx: number, cz: number, width: number, depth: number): Solid {
   return { box: boxAt(cx, cz, width, depth, false), height: 2.2, color: 0xa7b0b8, style: 'fence', model: 'metalFence' };
+}
+
+/** A piece of a force-field gate: blocks walking, shots and sight until the gate `id` opens. */
+export function gate(id: string, cx: number, cz: number, width: number, depth: number): Solid {
+  return { box: boxAt(cx, cz, width, depth), height: 2.8, color: 0x4cc9ff, style: 'gate', gate: id };
 }
 
 /** Four walls enclosing a width × depth room centered on the origin. */

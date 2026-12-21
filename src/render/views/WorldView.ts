@@ -1,12 +1,12 @@
-import { Group, type Scene } from 'three';
+import { Group, type Object3D, type Scene } from 'three';
 import type { AssetLibrary } from '../../assets/AssetLibrary';
 import type { Blast } from '../../entities/Blast';
 import type { Device } from '../../entities/devices';
 import type { Enemy } from '../../entities/Enemy';
 import type { Pickup } from '../../entities/Pickup';
 import type { Projectile } from '../../entities/Projectile';
-import type { GameEvent } from '../../game/events';
 import type { Game } from '../../game/Game';
+import type { PlayEvent } from '../../game/LevelRunner';
 import { EMP } from '../../systems/Emp';
 import { BlastView } from './BlastView';
 import { type DeviceView, createDeviceView } from './DeviceViews';
@@ -33,15 +33,23 @@ export class WorldView {
   private readonly pickups: ViewPool<Pickup, PickupView>;
   private readonly blasts: ViewPool<Blast, BlastView>;
   private readonly devices: ViewPool<Device, DeviceView>;
+  private readonly gates: Object3D[] = [];
+  /** The Game drawn last frame; a level swaps in a new one when Santa respawns. */
+  private game: Game;
 
   constructor(
     private readonly scene: Scene,
     game: Game,
     private readonly assets: AssetLibrary,
   ) {
+    this.game = game;
     this.santa = new SantaView(assets);
     this.hook = new HookView(assets);
-    this.root.add(buildGeometryView(game.level, assets), this.santa.root, this.hook.root);
+    const geometry = buildGeometryView(game.level, assets);
+    geometry.traverse((o) => {
+      if (typeof o.userData.gate === 'string') this.gates.push(o);
+    });
+    this.root.add(geometry, this.santa.root, this.hook.root);
     this.effects = new Effects(this.root);
     this.enemies = new ViewPool(this.root, (enemy) => createEnemyView(enemy, assets));
     this.projectiles = new ViewPool(this.root, projectileViewFactory(assets));
@@ -52,7 +60,8 @@ export class WorldView {
   }
 
   /** `alpha` blends between simulation steps; `dt` is real seconds since the last frame. */
-  update(game: Game, alpha: number, dt: number, events: readonly GameEvent[]): void {
+  update(game: Game, alpha: number, dt: number, events: readonly PlayEvent[]): void {
+    if (game !== this.game) this.restart(game);
     for (const event of events) this.react(event);
     const time = game.time;
     this.santa.update(game.santa, alpha, dt, time);
@@ -62,6 +71,7 @@ export class WorldView {
     this.pickups.sync(game.pickups, (view, pickup) => view.update(pickup, time));
     this.blasts.sync(game.blasts, (view, blast) => view.update(blast, time));
     this.devices.sync(game.devices, (view, device) => view.update(device, time));
+    for (const gate of this.gates) gate.visible = !game.openGates.has(gate.userData.gate as string);
     this.effects.update(dt);
   }
 
@@ -69,7 +79,17 @@ export class WorldView {
     this.scene.remove(this.root);
   }
 
-  private react(event: GameEvent): void {
+  /** A new Game for the same level (a respawn): nothing from the old one may linger or play its death. */
+  private restart(game: Game): void {
+    this.game = game;
+    this.enemies.clear();
+    this.projectiles.clear();
+    this.pickups.clear();
+    this.blasts.clear();
+    this.devices.clear();
+  }
+
+  private react(event: PlayEvent): void {
     switch (event.type) {
       case 'presentFired':
         this.santa.onThrow();
@@ -100,6 +120,10 @@ export class WorldView {
         break;
       case 'relaySabotaged':
         this.effects.shockwave(event.pos, 1.5, 0x4cc9ff, 0.3);
+        break;
+      case 'empPlanted':
+      case 'empArmed':
+        this.effects.shockwave(event.pos, 2.5, 0x4cc9ff, 0.4);
         break;
       case 'shieldBroken':
         this.effects.debris(riotShield(this.assets).object, event.pos, event.facing);

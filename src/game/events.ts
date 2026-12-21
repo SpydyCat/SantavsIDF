@@ -27,4 +27,9 @@ export type GameEvent =
   | { type: 'empPulse'; pos: Vec2; radius: number; source: DeviceKind }
   | { type: 'santaScrambled' }
   | { type: 'relaySabotaged'; deviceId: number; pos: Vec2 }
-  | { type: 'deviceDestroyed'; deviceId: number; kind: DeviceKind; pos: Vec2 };
+  | { type: 'deviceDestroyed'; deviceId: number; kind: DeviceKind; pos: Vec2 }
+  | { type: 'empPlanted'; pos: Vec2 }
+  /** The planted EMP device finished charging and can be detonated. */
+  | { type: 'empArmed'; pos: Vec2 }
+  | { type: 'empDetonated'; pos: Vec2 }
+  | { type: 'gateOpened'; gateId: string };

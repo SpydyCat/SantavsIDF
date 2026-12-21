@@ -119,15 +119,19 @@ The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Gam
 
 **How:** a data-driven level file (`src/content/levels/emp.ts`) with geometry, sections, encounters, triggers and checkpoints. On death, Santa respawns at the last checkpoint and completed encounters stay cleared.
 
-- [ ] Layout: radar and electronic-warfare compound on the edge of the Strip, built dense (tight lanes, cover, no long empty runs)
-- [ ] Objective chain: sabotage 3 relay nodes → plant the EMP device at the radar mast → defend it while it charges → detonate
-- [ ] Encounters using all M5 enemies and M6 pulses
-- [ ] Checkpoints and respawn
-- [ ] 3 Rudolph memory items, each unlocking a short scene
-- [ ] PA announcements and environmental jokes
-- [ ] Music: "EMP"
-- [ ] Unit tests: objective progression, checkpoint restore
-- [ ] Smoke: scripted run from start to detonation
+- [x] Layout: radar and electronic-warfare compound on the edge of the Strip, built dense (tight lanes, cover, no long empty runs)
+- [x] Objective chain: sabotage 3 relay nodes → plant the EMP device at the radar mast → defend it while it charges → detonate
+- [x] Encounters using all M5 enemies and M6 pulses
+- [x] Checkpoints and respawn
+- [x] 3 Rudolph memory items, each unlocking a short scene
+- [x] PA announcements and environmental jokes
+- [x] Music: "EMP"
+- [x] Unit tests: objective progression, checkpoint restore
+- [x] Smoke: scripted run from start to detonation
+
+**Built:** play it with `?level=emp`. The level is pure data (`src/content/levels/emp.ts`): five bands from the fence breach to the radar plaza (container yard, comms block, motor pool, plaza), each a dense lane of cover with its own encounter. Relays sit off the main lane, and sabotaging all three opens the plaza gate. `src/game/LevelRunner.ts` runs the objective chain, checkpoints, memories and PA lines on top of the Game. A death rebuilds the Game from the last checkpoint and keeps cleared encounters, spent devices, sabotaged relays, found memories and Santa's spirit. A half-charged device is lost if Santa dies while defending; an armed one stays armed. The EMP device stalls while an enemy is within 5 m, and a ring turns red to show it. Three memory bells (a red nose glowing on a sleigh bell) open short Rudolph scenes and pause the game. Sixteen PA lines and ten signs carry the satire. The arena and the level now share one play loop (`src/app/playLoop.ts`). The `level` smoke scenario drives an autopilot through the whole level: every memory, every relay, then plant, defend and detonate. The `level-respawn` scenario dies at the breach and checks the restore.
+
+**Scope note:** this is the slice cut, about 6 to 8 minutes for a first run. The design doc's length for this level is about 20 to 25 minutes. Reaching it is a later content pass: more bands and encounters in the same data format, with no new systems needed.
 
 ## M8: THE IRON DOME boss
 

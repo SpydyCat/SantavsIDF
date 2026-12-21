@@ -33,10 +33,11 @@ npm run smoke      # builds, boots the game in headless Chrome, fails on console
 
 `npm run smoke -- encounter` runs a single smoke scenario by name.
 
-## Sandboxes
+## Levels and sandboxes
 
-Until the real level flow exists, the game boots into test screens chosen with a query string:
+Until the title screen and level flow exist (M9), the game boots into a screen chosen with a query string:
 
+- `?level=emp`: the EMP level. Sabotage three relays (E / X), plant the EMP device at the radar mast, hold the area while it charges, detonate it
 - *(none)*: the test yard with training dummies, for trying the weapons
 - `?sandbox=encounter`: the test yard with the EMP level's enemy squad (Tech Soldiers, a Shield Operator, a Drone)
 - `?sandbox=emp`: EMP devices: canisters to shoot next to a Shield Operator and a Drone, a relay to sabotage (E / X), and a jammer pylon in the far corner
@@ -46,7 +47,8 @@ Until the real level flow exists, the game boots into test screens chosen with a
 
 ```
 Assets/        Music, models and sound effects (served as static files)
-src/app/       Engine setup (renderer, camera, input, asset library)
+src/app/       Engine setup, the shared play loop, the level screen
+src/audio/     Music
 src/assets/    Model manifest and loader (toon conversion, normalization)
 src/core/      Game loop, input, math helpers
 src/render/    Three.js renderer, toon shading, outlines, camera, entity views
@@ -54,7 +56,7 @@ src/world/     Collision, level geometry, enemy pathfinding
 src/entities/  Santa, enemies, projectiles, pickups
 src/systems/   Cross-cutting gameplay systems (EMP, combat)
 src/content/   Level and boss data, enemy barks
-src/game/      The simulation that ties it all together
+src/game/      The simulation that ties it all together, and the level runner (objectives, checkpoints)
 src/sandbox/   Test screens (test yard, model gallery)
 src/ui/        HUD, threat arrows, bark bubbles, menus
 scripts/       Smoke-test tooling

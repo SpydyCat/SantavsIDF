@@ -28,6 +28,11 @@ export class TelegraphRing {
     this.root.add(this.ring, this.fill);
   }
 
+  setColor(color: number): void {
+    this.ringMaterial.color.setHex(color);
+    this.fillMaterial.color.setHex(color);
+  }
+
   /** `progress` runs 0 → 1 up to the moment it goes off. */
   update(radius: number, progress: number, time: number): void {
     this.ring.scale.setScalar(radius);

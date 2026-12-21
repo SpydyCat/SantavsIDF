@@ -15,7 +15,8 @@ export function buildGeometryView(level: LevelGeometry, assets: AssetLibrary): G
   group.add(ground);
 
   for (const solid of level.solids) {
-    if (!solid.model) group.add(boxMesh(solid));
+    if (solid.style === 'gate') group.add(gateMesh(solid));
+    else if (!solid.model) group.add(boxMesh(solid));
     else if (solid.style === 'fence') group.add(fenceRow(solid, solid.model, assets));
     else group.add(fittedModel(solid, solid.model, assets));
   }
@@ -32,6 +33,22 @@ function boxMesh(solid: Solid): Mesh {
   mesh.position.set((box.minX + box.maxX) / 2, solid.height / 2, (box.minZ + box.maxZ) / 2);
   mesh.castShadow = !seeThrough;
   mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** A see-through glowing force field, tagged with its gate id so it can be switched off. */
+function gateMesh(solid: Solid): Mesh {
+  const { box } = solid;
+  const material = toonMaterial(solid.color, {
+    emissive: solid.color,
+    emissiveIntensity: 0.7,
+    transparent: true,
+    opacity: 0.4,
+  });
+  const mesh = new Mesh(new BoxGeometry(box.maxX - box.minX, solid.height, box.maxZ - box.minZ), material);
+  mesh.position.set((box.minX + box.maxX) / 2, solid.height / 2, (box.minZ + box.maxZ) / 2);
+  mesh.userData.gate = solid.gate;
+  mesh.userData.outlineParameters = { visible: false };
   return mesh;
 }
 

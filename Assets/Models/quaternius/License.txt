@@ -11,3 +11,10 @@ character-soldier.glb https://poly.pizza/m/PpLF4rt4ah
 swat.glb             https://poly.pizza/m/Btfn3G5Xv4
 battery.glb          https://poly.pizza/m/OOvs45iGQg
 roof-antenna.glb     https://poly.pizza/m/Fbdg52kqJ6
+roof-radar.glb       https://poly.pizza/m/V7XQDxF8JC
+bell.glb             https://poly.pizza/m/cILuaO115Y
+guard-tower.glb      https://poly.pizza/m/sbaM8I229r
+sack-trench-small.glb https://poly.pizza/m/iHyRewQQcN
+computer-large.glb   https://poly.pizza/m/or4LLmesjq
+barrier-large.glb    https://poly.pizza/m/gLbBiYwt7l
+container-small.glb  https://poly.pizza/m/B79i6fHgVU

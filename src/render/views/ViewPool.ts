@@ -54,6 +54,13 @@ export class ViewPool<T extends { readonly id: number }, V extends EntityView> {
     return this.views.size;
   }
 
+  /** Drops every view at once, with no leaving animations (the world they showed is gone). */
+  clear(): void {
+    for (const view of [...this.views.values(), ...this.retiring]) this.remove(view);
+    this.views.clear();
+    this.retiring.clear();
+  }
+
   private remove(view: V): void {
     this.parent.remove(view.root);
     view.dispose?.();

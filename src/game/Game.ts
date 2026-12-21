@@ -3,7 +3,7 @@ import { type Rng, range, seededRng } from '../core/random';
 import { BARK_CHANCE, BARKS, type BarkKind, type BarkSpeaker } from '../content/barks';
 import { type Blast, type BlastSpec, makeBlast } from '../entities/Blast';
 import { CandyCaneHook } from '../entities/CandyCaneHook';
-import { type Device, type DeviceKind, type DeviceWorld, Relay } from '../entities/devices';
+import type { Device, DeviceKind, DeviceWorld } from '../entities/devices';
 import type { Bounds, Enemy, EnemyType, EnemyWorld } from '../entities/Enemy';
 import { type Hit, type HitOutcome, NO_EFFECT, type Team } from '../entities/hits';
 import { type Pickup, cookies } from '../entities/Pickup';
@@ -43,13 +43,16 @@ const ALWAYS_ON_SCREEN: ScreenTest = { isOnScreen: () => true };
 /** The simulation: everything that happens in the world, with no rendering or DOM. */
 export class Game {
   readonly santa: Santa;
-  readonly solids: readonly Box[];
+  /** Collision boxes of every solid still standing (opened gates are gone). */
+  solids: readonly Box[];
   readonly hook = new CandyCaneHook();
   readonly spirit = new SpiritMeter();
   readonly rng: Rng;
   readonly bounds: Bounds;
-  /** Paths for walking enemies, always leading to Santa. */
-  readonly nav: NavGrid;
+  /** Paths for walking enemies, always leading to Santa. Rebuilt when a gate opens. */
+  nav: NavGrid;
+  /** Ids of the level gates that have opened. */
+  readonly openGates = new Set<string>();
   enemies: Enemy[] = [];
   projectiles: Projectile[] = [];
   pickups: Pickup[] = [];
@@ -84,6 +87,16 @@ export class Game {
 
   addDevice(device: Device): void {
     this.devices.push(device);
+  }
+
+  /** Removes every solid of gate `id` and reroutes walking enemies. `quiet` skips the event (restoring a checkpoint). */
+  openGate(id: string, quiet = false): void {
+    if (this.openGates.has(id)) return;
+    this.openGates.add(id);
+    const gone = new Set(this.level.solids.filter((s) => s.gate === id).map((s) => s.box));
+    this.solids = this.solids.filter((box) => !gone.has(box));
+    this.nav = new NavGrid(this.level.width, this.level.depth, this.solids);
+    if (!quiet) this.emit({ type: 'gateOpened', gateId: id });
   }
 
   /** Returns and clears the events produced since the last call. */
@@ -183,11 +196,11 @@ export class Game {
     this.emit({ type: 'empPulse', pos: { ...origin }, radius, source });
   }
 
-  /** The relay Santa could sabotage right now, if any (for the HUD prompt). */
-  interactTarget(): Relay | null {
+  /** The device Santa could use right now, if any (for the HUD prompt). */
+  interactTarget(): Device | null {
     if (!this.santa.alive) return null;
     for (const device of this.devices) {
-      if (device instanceof Relay && device.inReach(this.santa.pos, this.santa.radius)) return device;
+      if (device.alive && device.inReach(this.santa.pos, this.santa.radius)) return device;
     }
     return null;
   }
@@ -241,10 +254,7 @@ export class Game {
   }
 
   private tryInteract(): void {
-    const relay = this.interactTarget();
-    if (!relay) return;
-    relay.sabotage();
-    this.emit({ type: 'relaySabotaged', deviceId: relay.id, pos: { ...relay.pos } });
+    this.interactTarget()?.interact(this.deviceWorld(this.screen));
   }
 
   /** Spreads each pulse and scrambles whatever it reaches: Santa, enemies (a zero-damage 'emp' hit) and devices. */
@@ -305,7 +315,7 @@ export class Game {
   private separateBodies(): void {
     const santa = this.santa;
     for (const device of this.devices) {
-      if (!device.alive) continue;
+      if (!device.alive || !device.solid) continue;
       santa.pos = this.pushOut(santa.pos, santa.radius, device);
       for (const enemy of this.enemies) {
         if (enemy.alive && !enemy.flying) enemy.pos = this.pushOut(enemy.pos, enemy.radius, device);
@@ -346,6 +356,8 @@ export class Game {
     return {
       isOnScreen: (p, height) => screen.isOnScreen(p, height),
       emitPulse: (origin, radius, source) => this.emitPulse(origin, radius, source),
+      emit: (event) => this.emit(event),
+      enemyWithin: (p, radius) => this.enemies.some((e) => e.alive && distance(e.pos, p) <= radius + e.radius),
     };
   }
 

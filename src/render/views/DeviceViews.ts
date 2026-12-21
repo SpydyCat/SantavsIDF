@@ -1,13 +1,22 @@
-import { type Color, Group, Mesh, MeshBasicMaterial, MeshToonMaterial, SphereGeometry } from 'three';
+import { type Color, Group, Mesh, MeshBasicMaterial, MeshToonMaterial, type Object3D, SphereGeometry } from 'three';
 import type { AssetLibrary } from '../../assets/AssetLibrary';
 import type { ModelKey } from '../../assets/manifest';
-import { type Device, EmpCanister, JammerPylon, Relay } from '../../entities/devices';
+import { type Device, EmpBomb, EmpCanister, JammerPylon, Relay } from '../../entities/devices';
 import { TelegraphRing } from './TelegraphRing';
 import type { EntityView } from './ViewPool';
 
 /** EMP role color: everything electric and friendly-fire-prone glows this cyan. */
 const EMP_CYAN = 0x4cc9ff;
+const CONTESTED_RED = 0xff3b30;
 const lightGeometry = new SphereGeometry(0.1, 10, 8);
+
+/** Recolors the battery's orange cap EMP cyan, glowing. */
+function cyanCap(m: MeshToonMaterial): void {
+  if (m.name !== 'Orange') return;
+  m.color.setHex(EMP_CYAN);
+  m.emissive.setHex(EMP_CYAN);
+  m.emissiveIntensity = 0.5;
+}
 
 interface Glow {
   material: MeshToonMaterial;
@@ -18,6 +27,7 @@ interface Glow {
 /** Shared device look: a model that flashes white on hits, plus an EMP telegraph ring. */
 export abstract class DeviceView implements EntityView {
   readonly root = new Group();
+  protected readonly model: Object3D;
   protected readonly ring = new TelegraphRing(EMP_CYAN);
   /** Each material's own emissive, restored after a hit flash. */
   private readonly glows: Glow[] = [];
@@ -26,6 +36,7 @@ export abstract class DeviceView implements EntityView {
 
   constructor(assets: AssetLibrary, key: ModelKey, tint?: (m: MeshToonMaterial) => void) {
     const model = assets.instance(key, { uniqueMaterials: true });
+    this.model = model;
     model.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -78,12 +89,7 @@ export abstract class DeviceView implements EntityView {
 /** Quaternius' battery, its top recolored EMP cyan; it throbs in the moment before it bursts. */
 class EmpCanisterView extends DeviceView {
   constructor(assets: AssetLibrary) {
-    super(assets, 'empCanister', (m) => {
-      if (m.name !== 'Orange') return;
-      m.color.setHex(EMP_CYAN);
-      m.emissive.setHex(EMP_CYAN);
-      m.emissiveIntensity = 0.5;
-    });
+    super(assets, 'empCanister', cyanCap);
   }
 
   protected animate(device: Device, time: number): void {
@@ -125,8 +131,41 @@ class RelayView extends DeviceView {
   }
 }
 
+/**
+ * The EMP level's objective device. Before planting it is only a marker on the
+ * ground; planted, a big canister whose ring fills with the charge (red while
+ * an enemy stalls it); armed, the canister throbs until detonation.
+ */
+class EmpBombView extends DeviceView {
+  private readonly marker = new TelegraphRing(EMP_CYAN);
+
+  constructor(assets: AssetLibrary) {
+    super(assets, 'empCanister', cyanCap);
+    this.model.scale.setScalar(1.5);
+    this.root.add(this.marker.root);
+  }
+
+  protected animate(device: Device, time: number): void {
+    if (!(device instanceof EmpBomb)) return;
+    const planted = device.state !== 'unplanted';
+    this.model.visible = planted;
+    this.marker.root.visible = !planted;
+    if (!planted) this.marker.update(1.1, 0.5 + 0.5 * Math.sin(time * 4), time);
+    this.ring.setColor(device.contested ? CONTESTED_RED : EMP_CYAN);
+    const throb = device.state === 'armed' ? 0.12 * (Math.floor(time * 6) % 2) : 0;
+    this.model.scale.setScalar(1.5 + throb);
+  }
+
+  override dispose(): void {
+    super.dispose();
+    this.marker.dispose();
+  }
+}
+
 export function createDeviceView(device: Device, assets: AssetLibrary): DeviceView {
   switch (device.kind) {
+    case 'empBomb':
+      return new EmpBombView(assets);
     case 'empCanister':
       return new EmpCanisterView(assets);
     case 'jammer':

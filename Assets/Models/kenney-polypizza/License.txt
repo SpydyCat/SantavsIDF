@@ -1,2 +1,5 @@
-"Wireless Machine" by Kenney (www.kenney.nl), downloaded from Poly Pizza: https://poly.pizza/m/OJffxxkMtZ
+Models by Kenney (www.kenney.nl), downloaded from Poly Pizza.
 License: CC0 1.0 Universal (public domain) - https://creativecommons.org/publicdomain/zero/1.0/
+
+wireless-machine.glb https://poly.pizza/m/OJffxxkMtZ
+satellite-dish.glb   https://poly.pizza/m/IDRrztoAMB

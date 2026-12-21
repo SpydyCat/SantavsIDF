@@ -54,7 +54,10 @@ export class Hud {
     setPip(this.dashPip, game.santa.dashCooldownFraction);
     setPip(this.hookPip, game.hook.cooldownFraction);
     this.scrambled.style.visibility = game.santa.alive && game.santa.scrambled ? 'visible' : 'hidden';
-    this.prompt.style.visibility = game.interactTarget() ? 'visible' : 'hidden';
+    const target = game.interactTarget();
+    this.prompt.style.visibility = target ? 'visible' : 'hidden';
+    const text = `[E / X] ${target?.interactLabel ?? ''}`;
+    if (target && this.prompt.textContent !== text) this.prompt.textContent = text;
   }
 
   dispose(): void {

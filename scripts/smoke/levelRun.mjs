@@ -1,0 +1,211 @@
+// M7 smoke: a scripted run through the EMP level (src/content/levels/emp.ts) from the breach to detonation.
+// An autopilot walks the nav grid between goals, fights whatever is close, reads the memory scenes,
+// sabotages the relays, then plants, defends and detonates the EMP device. Santa's health is topped up
+// with the `heal` testing cheat so the run cannot fail on bad luck; everything else is played for real.
+
+/** The route: three memories picked up on the way, three relays, then the plant site. */
+const ROUTE = [
+  { name: 'memory fog', x: 19.5, z: 37, until: (s) => s.level.memoriesFound >= 1 },
+  { name: 'relay A', x: -15, z: 25.4, interact: true, until: (s) => s.level.relaysDone >= 1 },
+  { name: 'relay B', x: 16, z: 4.6, interact: true, until: (s) => s.level.relaysDone >= 2 },
+  { name: 'memory carrots', x: -19.5, z: -11.5, until: (s) => s.level.memoriesFound >= 2 },
+  { name: 'relay C', x: -15, z: -25.6, interact: true, until: (s) => s.level.relaysDone >= 3 },
+  { name: 'memory takeoff', x: 19.5, z: -33.5, until: (s) => s.level.memoriesFound >= 3 },
+  { name: 'plant', x: 0, z: -47, interact: true, until: (s) => s.level.step !== 'plant' && s.level.step !== 'relays' },
+];
+const PLANT = { x: 0, z: -47 };
+/** Enemies closer than this get shot at. */
+const ENGAGE_RANGE = 11;
+const RUN_TIMEOUT = 360_000;
+
+export const levelRun = {
+  name: 'level',
+  query: '?level=emp',
+  async run({ page, assert, waitSteps, shot }) {
+    const snapshot = () =>
+      page.evaluate(() => {
+        const g = window.__game;
+        return {
+          santa: g.santa(),
+          enemies: g.enemies(),
+          level: g.level(),
+          prompt: g.interactPrompt(),
+          spirit: g.spirit(),
+          hook: g.hookState(),
+          offscreen: g.offscreenAttacks(),
+        };
+      });
+    const pilot = autopilot(page);
+    // The simulation (and its step counter) stands still while a memory scene is open; frames keep coming.
+    const waitFrames = async (count) => {
+      const start = await page.evaluate(() => window.__game.frames);
+      await page.waitForFunction((target) => window.__game.frames >= target, start + count, { timeout: 30_000, polling: 50 });
+    };
+
+    let state = await snapshot();
+    assert(state.level.step === 'relays', `the level should start on the relays, got ${state.level.step}`);
+    assert((await page.evaluate(() => window.__game.mode)) === 'level', 'the level screen should be running');
+    await waitSteps(30);
+    assert((await page.evaluate(() => window.__game.announcements().length)) >= 1, 'the PA should open the level');
+    await shot('level-start');
+
+    const shots = new Set();
+    const shotOnce = async (name) => {
+      if (shots.has(name)) return;
+      shots.add(name);
+      await shot(name);
+    };
+    const deadline = Date.now() + RUN_TIMEOUT;
+    let leg = 0;
+    while (Date.now() < deadline) {
+      state = await snapshot();
+      if (state.level.step === 'complete') break;
+      if (state.level.sceneOpen) {
+        await pilot.release();
+        await shotOnce(`level-memory-${state.level.memoriesFound}`);
+        await page.keyboard.press('KeyE');
+        await waitFrames(45);
+        continue;
+      }
+      if (!state.santa.alive) {
+        await pilot.release();
+        await waitFrames(20);
+        continue;
+      }
+      if (state.santa.hp < 60) await page.evaluate(() => window.__game.heal());
+
+      while (leg < ROUTE.length && ROUTE[leg].until(state)) leg++;
+      const goal = goalFor(state, leg);
+      await pilot.fight(state);
+      await pilot.walk(goal, state);
+      if (goal.interact && state.prompt) await page.keyboard.press('KeyE');
+
+      if (state.level.relaysDone >= 1) await shotOnce('level-relay');
+      if (state.level.step === 'defend' && state.level.charge > 0.3) await shotOnce('level-defend');
+      if (state.level.step === 'detonate') await shotOnce('level-armed');
+      await waitFrames(3);
+    }
+    await pilot.release();
+
+    state = await snapshot();
+    assert(state.level.step === 'complete', `the run did not finish: ${JSON.stringify(state.level)}`);
+    const counts = await page.evaluate(() => window.__game.eventCounts());
+    assert(state.level.relaysDone === 3, 'all three relays should be down');
+    assert(state.level.memoriesFound === 3, 'all three memories should have been found');
+    assert((counts.gateOpened ?? 0) === 1, 'the plaza gate should have opened once');
+    assert((counts.empDetonated ?? 0) === 1, 'the EMP device should have detonated');
+    assert((counts.levelComplete ?? 0) === 1, 'the level should report completion');
+    assert((counts.enemyKilled ?? 0) >= 6, `expected real fighting, only ${counts.enemyKilled ?? 0} kills`);
+    assert((counts.empPulse ?? 0) >= 4, 'relay and detonation pulses should have gone off');
+    assert(state.offscreen === 0, `${state.offscreen} attack(s) started off screen`);
+    const music = await page.evaluate(() => window.__game.music());
+    assert(music.track.includes('EMP.mp3') && music.playing, `the EMP track should be playing, got ${JSON.stringify(music)}`);
+    const lines = await page.evaluate(() => window.__game.announcements());
+    assert(lines.length >= 8, `expected the PA to follow the objectives, got ${lines.length} lines`);
+    await waitFrames(10);
+    await shot('level-complete');
+  },
+};
+
+/** M7 smoke: Santa stands in front of the breach guards without fighting back, goes down, and respawns. */
+export const levelRespawn = {
+  name: 'level-respawn',
+  query: '?level=emp',
+  async run({ page, assert, waitSteps, shot }) {
+    const santa = () => page.evaluate(() => window.__game.santa());
+    await page.keyboard.down('KeyW');
+    await page.waitForFunction(() => window.__game.santa().z < 43, null, { timeout: 15_000, polling: 50 });
+    await page.keyboard.up('KeyW');
+    await page.waitForFunction(() => !window.__game.santa().alive, null, { timeout: 90_000, polling: 50 });
+    await waitSteps(30);
+    await shot('level-down');
+    await page.waitForFunction(() => window.__game.level().deaths === 1, null, { timeout: 15_000, polling: 50 });
+    await waitSteps(10);
+
+    const after = await santa();
+    const level = await page.evaluate(() => window.__game.level());
+    const guards = await page.evaluate(() => window.__game.enemies().filter((e) => e.type === 'techSoldier' && e.z > 35));
+    assert(after.alive && after.hp === 100, `Santa should be back at full health, got ${JSON.stringify(after)}`);
+    assert(Math.hypot(after.x, after.z - 55) < 1, `Santa should respawn at the breach checkpoint, got ${after.x}, ${after.z}`);
+    assert(level.step === 'relays' && level.checkpoint === 'breach', `unexpected level state ${JSON.stringify(level)}`);
+    assert(
+      guards.length === 2 && guards.every((g) => g.hp === 45),
+      `the uncleared breach guards should be back at full health: ${JSON.stringify(guards)}`,
+    );
+    const lines = await page.evaluate(() => window.__game.announcements());
+    assert(lines.some((l) => l.includes('un-neutralized')), 'the PA should comment on the respawn');
+    assert((await page.evaluate(() => window.__game.offscreenAttacks())) === 0, 'an attack started off screen');
+    await shot('level-respawned');
+  },
+};
+
+/** Where to go: the next route leg, or the EMP device once planted. */
+function goalFor(state, leg) {
+  if (leg < ROUTE.length) return ROUTE[leg];
+  const step = state.level.step;
+  return { name: step, ...PLANT, interact: step === 'detonate' };
+}
+
+/** Movement keys and the mouse, driven from the game's own path query and enemy list. */
+function autopilot(page) {
+  const held = new Set();
+  let firing = false;
+
+  const hold = async (key, on) => {
+    if (on && !held.has(key)) {
+      held.add(key);
+      await page.keyboard.down(key);
+    } else if (!on && held.has(key)) {
+      held.delete(key);
+      await page.keyboard.up(key);
+    }
+  };
+  const setFiring = async (on) => {
+    if (on === firing) return;
+    firing = on;
+    if (on) await page.mouse.down();
+    else await page.mouse.up();
+  };
+  const pointAt = async (x, z) => {
+    const p = await page.evaluate(([wx, wz]) => window.__game.toScreen(wx, wz), [x, z]);
+    await page.mouse.move(p.x, p.y);
+  };
+
+  return {
+    async walk(goal, state) {
+      const close = Math.hypot(goal.x - state.santa.x, goal.z - state.santa.z) < 0.6;
+      const dir = close ? null : await page.evaluate(([x, z]) => window.__game.pathDirection(x, z), [goal.x, goal.z]);
+      await hold('KeyD', !!dir && dir.x > 0.38);
+      await hold('KeyA', !!dir && dir.x < -0.38);
+      await hold('KeyS', !!dir && dir.z > 0.38);
+      await hold('KeyW', !!dir && dir.z < -0.38);
+      if (!firing && dir) await pointAt(state.santa.x + dir.x * 4, state.santa.z + dir.z * 4);
+    },
+    async fight(state) {
+      const target = nearestThreat(state);
+      await setFiring(!!target);
+      if (!target) return;
+      await pointAt(target.x, target.z);
+      if (target.type === 'shieldOperator' && target.distance < 8.5 && state.hook === 'ready') {
+        await page.mouse.down({ button: 'right' });
+        await page.mouse.up({ button: 'right' });
+      }
+      const crowd = state.enemies.filter((e) => Math.hypot(e.x - state.santa.x, e.z - state.santa.z) < 9).length;
+      if (state.spirit >= 100 && crowd >= 2) await page.keyboard.press('KeyQ');
+    },
+    async release() {
+      for (const key of [...held]) await hold(key, false);
+      await setFiring(false);
+    },
+  };
+}
+
+function nearestThreat(state) {
+  let best = null;
+  for (const e of state.enemies) {
+    const distance = Math.hypot(e.x - state.santa.x, e.z - state.santa.z);
+    if (distance > ENGAGE_RANGE) continue;
+    if (!best || distance < best.distance) best = { ...e, distance };
+  }
+  return best;
+}
