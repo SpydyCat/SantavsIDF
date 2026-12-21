@@ -53,13 +53,13 @@ The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Gam
 
 **How:** `src/core/Input.ts` maps keyboard, mouse and gamepad into one `InputState` (move vector, aim direction, fire, hook, dash, special, pause). Mouse aim raycasts the cursor onto the ground plane. Gamepad uses the standard mapping with radial deadzones; the last device touched decides the aim mode. `src/world/collision.ts` has circle-vs-box resolution and segment-vs-box raycasts for line of sight.
 
-- [ ] Input abstraction (keyboard + mouse + gamepad, edge-triggered buttons)
-- [ ] Collision: circle vs axis-aligned boxes, slide along walls, segment raycast
-- [ ] `src/entities/Santa.ts`: acceleration-based movement, facing the aim direction
-- [ ] Sleigh-bell dash: burst of speed, brief invulnerability, cooldown
-- [ ] Test arena with walls
-- [ ] Unit tests: collision resolution, raycast, dash timing, deadzone
-- [ ] Smoke: scripted keys move Santa, and a wall blocks him
+- [x] Input abstraction (keyboard + mouse + gamepad, edge-triggered buttons)
+- [x] Collision: circle vs axis-aligned boxes, slide along walls, segment raycast
+- [x] `src/entities/Santa.ts`: acceleration-based movement, facing the aim direction
+- [x] Sleigh-bell dash: burst of speed, brief invulnerability, cooldown
+- [x] Test arena with walls
+- [x] Unit tests: collision resolution, raycast, dash timing, deadzone
+- [x] Smoke: scripted keys move Santa, and a wall blocks him
 
 ## M3: Combat core
 

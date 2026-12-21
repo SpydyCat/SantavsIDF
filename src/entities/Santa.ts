@@ -1,0 +1,105 @@
+import { type Vec2, angleOf, clampLength, fromAngle, length, scale, sub } from '../core/math';
+import { type Box, moveCircle } from '../world/collision';
+
+export const SANTA_TUNING = {
+  radius: 0.45,
+  maxSpeed: 6.5,
+  /** How fast velocity changes toward the stick/keys, in units/s². */
+  acceleration: 60,
+  dashSpeed: 21,
+  dashDuration: 0.17,
+  /** Invulnerability lasts a little longer than the dash itself so it feels generous. */
+  dashInvulnerability: 0.26,
+  /** Time from the start of one dash until the next is allowed. */
+  dashCooldown: 0.75,
+  /** A dash pressed this long before the cooldown ends still fires when it ends. */
+  dashBuffer: 0.12,
+} as const;
+
+/** What the player is asking Santa to do this step. */
+export interface SantaControls {
+  move: Vec2;
+  /** Unit aim direction, or null when the player is not aiming. */
+  aim: Vec2 | null;
+  dash: boolean;
+}
+
+export class Santa {
+  pos: Vec2;
+  /** Position at the start of the last step, for render interpolation. */
+  prevPos: Vec2;
+  vel: Vec2 = { x: 0, z: 0 };
+  /** Heading in radians (see `angleOf`). */
+  facing = 0;
+  readonly radius = SANTA_TUNING.radius;
+
+  private dashTimer = 0;
+  private invulnerableTimer = 0;
+  private dashCooldownTimer = 0;
+  private dashBufferTimer = 0;
+  private dashDir: Vec2 = { x: 0, z: 1 };
+
+  constructor(spawn: Vec2) {
+    this.pos = { x: spawn.x, z: spawn.z };
+    this.prevPos = { x: spawn.x, z: spawn.z };
+  }
+
+  get isDashing(): boolean {
+    return this.dashTimer > 0;
+  }
+
+  get isInvulnerable(): boolean {
+    return this.invulnerableTimer > 0;
+  }
+
+  /** 0 when a dash is available, rising to 1 right after dashing. For the HUD. */
+  get dashCooldownFraction(): number {
+    return this.dashCooldownTimer / SANTA_TUNING.dashCooldown;
+  }
+
+  update(dt: number, controls: SantaControls, solids: readonly Box[]): void {
+    this.prevPos = this.pos;
+    this.tickTimers(dt);
+
+    // Facing first: a dash from standing still goes the way Santa is facing this step.
+    if (controls.aim && length(controls.aim) > 0) this.facing = angleOf(controls.aim);
+    else if (length(controls.move) > 0.1) this.facing = angleOf(controls.move);
+
+    if (controls.dash) this.dashBufferTimer = SANTA_TUNING.dashBuffer;
+    if (this.dashBufferTimer > 0 && this.dashCooldownTimer <= 0) this.startDash(controls.move);
+
+    const wanted = this.isDashing
+      ? scale(this.dashDir, SANTA_TUNING.dashSpeed)
+      : this.accelerate(scale(clampLength(controls.move, 1), SANTA_TUNING.maxSpeed), dt);
+
+    const before = this.pos;
+    this.pos = moveCircle(before, scale(wanted, dt), this.radius, solids);
+    // Velocity is what actually happened, so pushing into a wall does not build up speed.
+    this.vel = this.isDashing ? wanted : scale(sub(this.pos, before), 1 / dt);
+  }
+
+  private accelerate(target: Vec2, dt: number): Vec2 {
+    // Leaving a dash drops straight to walking speed instead of sliding.
+    const current = clampLength(this.vel, SANTA_TUNING.maxSpeed);
+    const diff = sub(target, current);
+    const step = SANTA_TUNING.acceleration * dt;
+    const dist = length(diff);
+    if (dist <= step) return target;
+    return { x: current.x + (diff.x / dist) * step, z: current.z + (diff.z / dist) * step };
+  }
+
+  private startDash(move: Vec2): void {
+    this.dashDir = length(move) > 0.1 ? scale(move, 1 / length(move)) : fromAngle(this.facing);
+    this.dashTimer = SANTA_TUNING.dashDuration;
+    this.invulnerableTimer = SANTA_TUNING.dashInvulnerability;
+    this.dashCooldownTimer = SANTA_TUNING.dashCooldown;
+    this.dashBufferTimer = 0;
+  }
+
+  private tickTimers(dt: number): void {
+    this.dashTimer = Math.max(0, this.dashTimer - dt);
+    this.invulnerableTimer = Math.max(0, this.invulnerableTimer - dt);
+    this.dashCooldownTimer = Math.max(0, this.dashCooldownTimer - dt);
+    this.dashBufferTimer = Math.max(0, this.dashBufferTimer - dt);
+  }
+}
