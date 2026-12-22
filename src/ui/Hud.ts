@@ -1,11 +1,28 @@
+import { ZONES, type Zone } from '../entities/body';
 import { RIFLE } from '../entities/Rifle';
+import type { Wounds } from '../entities/Wounds';
 import type { Game } from '../game/Game';
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+/** The body diagram, facing the player: Santa's right side is on the viewer's left. */
+const FIGURE: Record<Zone, { tag: 'circle' | 'rect'; attrs: Record<string, number> }> = {
+  head: { tag: 'circle', attrs: { cx: 20, cy: 8, r: 6.5 } },
+  chest: { tag: 'rect', attrs: { x: 12, y: 16, width: 16, height: 14, rx: 2 } },
+  stomach: { tag: 'rect', attrs: { x: 12, y: 31, width: 16, height: 10, rx: 2 } },
+  rightArm: { tag: 'rect', attrs: { x: 4.5, y: 16, width: 6.5, height: 25, rx: 3 } },
+  leftArm: { tag: 'rect', attrs: { x: 29, y: 16, width: 6.5, height: 25, rx: 3 } },
+  rightLeg: { tag: 'rect', attrs: { x: 12, y: 42, width: 7.5, height: 30, rx: 3 } },
+  leftLeg: { tag: 'rect', attrs: { x: 20.5, y: 42, width: 7.5, height: 30, rx: 3 } },
+};
 
 /** In-game heads-up display, drawn with DOM elements over the canvas. */
 export class Hud {
   private readonly root: HTMLDivElement;
-  private readonly healthFill: HTMLDivElement;
-  private readonly healthText: HTMLSpanElement;
+  private readonly figure: Map<Zone, SVGElement>;
+  private readonly bloodFill: HTMLDivElement;
+  private readonly bloodText: HTMLSpanElement;
+  private readonly bleeding: HTMLDivElement;
   private readonly spiritFill: HTMLDivElement;
   private readonly spiritReady: HTMLSpanElement;
   private readonly ammoFill: HTMLDivElement;
@@ -13,17 +30,22 @@ export class Hud {
   private readonly dashPip: HTMLDivElement;
   private readonly hookPip: HTMLDivElement;
   private readonly presentPip: HTMLDivElement;
+  private readonly aidPip: HTMLDivElement;
   private readonly scrambled: HTMLDivElement;
   private readonly prompt: HTMLDivElement;
 
   constructor(parent: HTMLElement) {
     this.root = el('div', 'hud');
+    const panel = el('div', 'hud-panel');
     const bars = el('div', 'hud-bars');
+    const figure = bodyFigure();
+    this.figure = figure.parts;
 
-    const health = bar('health', 'Health');
-    this.healthFill = health.fill;
-    this.healthText = el('span', 'hud-value');
-    health.row.append(this.healthText);
+    const blood = bar('blood', 'Blood');
+    this.bloodFill = blood.fill;
+    this.bloodText = el('span', 'hud-value');
+    blood.row.append(this.bloodText);
+    this.bleeding = el('div', 'hud-bleeding');
 
     // "Bad kids get coal, but bad adults get LEAD."
     const ammo = bar('ammo', 'Lead');
@@ -41,23 +63,22 @@ export class Hud {
     this.dashPip = pip('Dash');
     this.hookPip = pip('Hook');
     this.presentPip = pip('Present');
-    pips.append(this.dashPip, this.hookPip, this.presentPip);
+    this.aidPip = pip('Aid');
+    pips.append(this.dashPip, this.hookPip, this.presentPip, this.aidPip);
 
     this.scrambled = el('div', 'hud-scrambled');
     this.scrambled.textContent = 'SCRAMBLED: rifle and presents misfiring';
-    bars.append(this.scrambled, health.row, ammo.row, spirit.row, pips);
+    bars.append(this.scrambled, this.bleeding, blood.row, ammo.row, spirit.row, pips);
+    panel.append(figure.svg, bars);
 
     this.prompt = el('div', 'hud-prompt');
     this.prompt.textContent = '[E / X] Sabotage relay';
-    this.root.append(bars, this.prompt);
+    this.root.append(panel, this.prompt);
     parent.append(this.root);
   }
 
   update(game: Game): void {
-    const health = game.santa.health;
-    this.healthFill.style.width = `${(health.fraction * 100).toFixed(1)}%`;
-    this.healthText.textContent = `${Math.ceil(health.current)} / ${health.max}`;
-    this.healthFill.classList.toggle('low', health.fraction <= 0.3);
+    this.updateBody(game);
 
     this.spiritFill.style.width = `${(game.spirit.fraction * 100).toFixed(1)}%`;
     this.spiritReady.style.visibility = game.spirit.full ? 'visible' : 'hidden';
@@ -77,15 +98,67 @@ export class Hud {
     this.root.remove();
   }
 
+  /** The body diagram, blood, the bleeding warning and the field dressings. */
+  private updateBody(game: Game): void {
+    const santa = game.santa;
+    const wounds = santa.wounds;
+    for (const zone of ZONES) setClass(this.figure.get(zone)!, zoneClass(wounds, zone));
+    const blood = santa.health;
+    this.bloodFill.style.width = `${(blood.fraction * 100).toFixed(1)}%`;
+    this.bloodFill.classList.toggle('low', blood.fraction <= 0.3);
+    this.bloodFill.classList.toggle('draining', wounds.bleeding > 0);
+    setText(this.bloodText, `${Math.ceil(blood.current)} / ${blood.max}`);
+    this.bleeding.style.visibility = santa.alive && (wounds.bleeding > 0 || santa.applyingFirstAid) ? 'visible' : 'hidden';
+    setText(this.bleeding, bleedingText(santa.applyingFirstAid, santa.dressings, wounds.bleeding));
+    setText(this.aidPip, `Aid ×${santa.dressings}`);
+    this.aidPip.classList.toggle('ready', santa.dressings > 0 && !santa.applyingFirstAid);
+    this.aidPip.style.setProperty('--cooldown', santa.applyingFirstAid ? (1 - santa.firstAidProgress).toFixed(3) : '0');
+  }
+
   /** Rounds left in the magazine, or the reload filling back up. */
   private updateAmmo(game: Game): void {
     const rifle = game.santa.rifle;
     const fraction = rifle.reloading ? rifle.reloadProgress : rifle.rounds / RIFLE.magazine;
     this.ammoFill.style.width = `${(fraction * 100).toFixed(1)}%`;
     this.ammoFill.classList.toggle('reloading', rifle.reloading);
-    const text = rifle.reloading ? 'RELOADING' : `${rifle.rounds} / ${RIFLE.magazine}`;
-    if (this.ammoText.textContent !== text) this.ammoText.textContent = text;
+    setText(this.ammoText, rifle.reloading ? 'RELOADING' : `${rifle.rounds} / ${RIFLE.magazine}`);
   }
+}
+
+function bodyFigure(): { svg: SVGSVGElement; parts: Map<Zone, SVGElement> } {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', 'hud-figure');
+  svg.setAttribute('viewBox', '0 0 40 74');
+  const parts = new Map<Zone, SVGElement>();
+  for (const zone of ZONES) {
+    const shape = FIGURE[zone];
+    const part = document.createElementNS(SVG, shape.tag);
+    for (const [name, value] of Object.entries(shape.attrs)) part.setAttribute(name, String(value));
+    part.setAttribute('class', 'zone');
+    svg.append(part);
+    parts.set(zone, part);
+  }
+  return { svg, parts };
+}
+
+/** A zone is whole, bleeding or dressed, and outlined when armor covers it. */
+function zoneClass(wounds: Wounds, zone: Zone): string {
+  const state = wounds.hitsOn(zone) === 0 ? '' : wounds.isDressed(zone) ? ' dressed' : ' bleeding';
+  return `zone${state}${wounds.armor[zone] !== undefined ? ' armored' : ''}`;
+}
+
+function bleedingText(applying: boolean, dressings: number, bleeding: number): string {
+  if (applying) return 'DRESSING WOUNDS…';
+  const rate = `BLEEDING −${bleeding.toFixed(1)}/s`;
+  return dressings > 0 ? `${rate}  [H / D-pad ↓] Dress wounds` : `${rate}  No dressings left`;
+}
+
+function setClass(element: SVGElement, className: string): void {
+  if (element.getAttribute('class') !== className) element.setAttribute('class', className);
+}
+
+function setText(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string): HTMLElementTagNameMap[K] {

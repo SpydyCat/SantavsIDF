@@ -26,8 +26,8 @@ describe('juiceFor', () => {
   });
 
   it('lands a hit on Santa with a shake and a short stop, harder for bigger hits', () => {
-    const small = juiceFor({ type: 'santaHit', damage: 8 }, SANTA);
-    const big = juiceFor({ type: 'santaHit', damage: 30 }, SANTA);
+    const small = juiceFor({ type: 'santaHit', damage: 8, zone: 'leftArm', blocked: false }, SANTA);
+    const big = juiceFor({ type: 'santaHit', damage: 30, zone: 'stomach', blocked: false }, SANTA);
     expect(small.hitStop).toBeGreaterThan(0);
     expect(big.shake).toBeGreaterThan(small.shake);
   });
@@ -47,8 +47,8 @@ describe('juiceFor', () => {
 
   it('never stops the game long enough to cost a dodge', () => {
     const events: PlayEvent[] = [
-      { type: 'santaHit', damage: 100 },
-      { type: 'santaDied' },
+      { type: 'santaHit', damage: 100, zone: 'head', blocked: false },
+      { type: 'santaDied', cause: 'head' },
       { type: 'enemyKilled', enemyId: 1, enemyType: 'radarTruck', pos: SANTA },
       { type: 'shieldBroken', enemyId: 1, pos: SANTA, facing: 0 },
       { type: 'empDetonated', pos: SANTA },

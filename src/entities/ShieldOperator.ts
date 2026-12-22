@@ -1,10 +1,10 @@
 import { type Vec2, angleDifference, angleOf, distance, fromAngle, scale, sub } from '../core/math';
+import { IDF_ARMOR } from './armor';
 import { Enemy, type EnemyWorld } from './Enemy';
 import { type Hit, type HitOutcome, NO_EFFECT } from './hits';
 
 export const SHIELD_OPERATOR = {
   radius: 0.55,
-  health: 64,
   speed: 2.4,
   /** Without the shield the operator drops the careful shuffle. */
   speedUnshielded: 3.6,
@@ -44,7 +44,8 @@ export class ShieldOperator extends Enemy {
   private shieldJustBroke = false;
 
   constructor(spawn: Vec2, facing = 0) {
-    super(spawn, SHIELD_OPERATOR.radius, SHIELD_OPERATOR.health);
+    // A helmet, and the riot shield instead of a plate.
+    super(spawn, SHIELD_OPERATOR.radius, 'person', { head: IDF_ARMOR.head });
     this.facing = facing;
     this.dropChance = 0.35;
   }

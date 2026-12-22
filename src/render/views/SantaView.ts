@@ -100,9 +100,6 @@ export class SantaView {
 
     this.hurtTimer = Math.max(0, this.hurtTimer - dt);
     this.setFlash(this.hurtTimer > 0 ? 0.8 : 0);
-    // Blink during post-hit invulnerability (not during a dash, where it would look like a glitch).
-    const blinking = santa.isInvulnerable && !santa.isDashing;
-    this.model.visible = !blinking || Math.floor(time * 20) % 2 === 0;
   }
 
   private chooseAnimation(santa: Santa): void {

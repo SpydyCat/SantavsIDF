@@ -60,27 +60,23 @@ describe('Santa movement', () => {
 });
 
 describe('Santa dash', () => {
-  it('covers more ground than walking and grants invulnerability', () => {
+  it('covers more ground than walking', () => {
     const walker = new Santa({ x: 0, z: 0 });
     const dasher = new Santa({ x: 0, z: 0 });
     const right = { x: 1, z: 0 };
     dasher.update(DT, { move: right, aim: null, dash: true }, []);
     expect(dasher.isDashing).toBe(true);
-    expect(dasher.isInvulnerable).toBe(true);
     run(dasher, SANTA_TUNING.dashDuration, { ...idle, move: right });
     run(walker, SANTA_TUNING.dashDuration + DT, { ...idle, move: right });
     expect(dasher.pos.x).toBeGreaterThan(walker.pos.x * 2.5);
   });
 
-  it('ends after its duration and invulnerability ends shortly after', () => {
+  it('ends after its duration', () => {
     const santa = new Santa({ x: 0, z: 0 });
     santa.update(DT, { ...idle, dash: true }, []);
     // One extra step covers the duration not being a whole number of 60 Hz steps.
     run(santa, SANTA_TUNING.dashDuration + DT, idle);
     expect(santa.isDashing).toBe(false);
-    expect(santa.isInvulnerable).toBe(true);
-    run(santa, SANTA_TUNING.dashInvulnerability - SANTA_TUNING.dashDuration + DT, idle);
-    expect(santa.isInvulnerable).toBe(false);
   });
 
   it('cannot dash again until the cooldown is over', () => {
@@ -100,7 +96,7 @@ describe('Santa dash', () => {
     santa.update(DT, { ...idle, dash: true }, []);
     expect(santa.isDashing).toBe(false);
     run(santa, 0.1, idle);
-    expect(santa.isInvulnerable).toBe(true);
+    expect(santa.isDashing).toBe(true);
   });
 
   it('dashes the way Santa faces when standing still', () => {

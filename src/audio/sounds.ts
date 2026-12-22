@@ -112,6 +112,15 @@ export const SOUNDS = {
       noise(v, { filter: 'bandpass', freq: 1400, q: 2, decay: 0.06, gain: 0.32 }),
       tone(v, { type: 'square', freq: 220, freqEnd: 120, decay: 0.05, gain: 0.07 }),
     ),
+  /** A round through a helmet or none: a sharp crack over the hit. */
+  headshot: (v) =>
+    Math.max(
+      noise(v, { filter: 'highpass', freq: 3000, decay: 0.03, gain: 0.3 }),
+      tone(v, { type: 'square', freq: 1800, freqEnd: 600, decay: 0.05, gain: 0.08 }),
+      noise(v, { filter: 'bandpass', freq: 1100, q: 2, decay: 0.08, gain: 0.3 }),
+    ),
+  /** A field dressing torn open. */
+  bandage: (v) => noise(v, { filter: 'bandpass', freq: 2400, freqEnd: 1200, q: 1.5, attack: 0.02, decay: 0.35, gain: 0.22 }),
   shieldBlock: (v) =>
     Math.max(
       bell(v, { freq: 820, ratio: 2.76, index: 2, decay: 0.35, gain: 0.2 }),

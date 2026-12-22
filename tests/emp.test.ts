@@ -3,6 +3,7 @@ import { type Vec2, angleOf, angleDifference, sub } from '../src/core/math';
 import { EMP_CANISTER, EmpCanister, JAMMER, JammerPylon, RELAY, Relay } from '../src/entities/devices';
 import { Drone } from '../src/entities/Drone';
 import { makePresent } from '../src/entities/Projectile';
+import { RIFLE } from '../src/entities/Rifle';
 import { ShieldOperator } from '../src/entities/ShieldOperator';
 import { TECH_SOLDIER, TechSoldier } from '../src/entities/TechSoldier';
 import type { GameEvent } from '../src/game/events';
@@ -112,12 +113,15 @@ describe('scrambled effects', () => {
     expect(thrown).toBeGreaterThan(15);
   });
 
-  it('unscrambled weapons never misfire and fire dead straight', () => {
+  it('unscrambled weapons never misfire: presents fly dead straight, rounds within the rifle\'s spread', () => {
     const game = new Game(level());
     const events = run(game, 120, offScreen, { ...idle, aim: { x: 0, z: 1 }, firing: true, throwPresent: true });
     expect(ofType(events, 'roundJammed')).toHaveLength(0);
     expect(ofType(events, 'presentFizzled')).toHaveLength(0);
-    for (const p of game.projectiles) expect(p.vel.x).toBe(0);
+    for (const p of game.projectiles) {
+      const allowed = p.kind === 'present' ? 0 : RIFLE.spread + 1e-9;
+      expect(Math.abs(Math.atan2(p.vel.x, p.vel.z))).toBeLessThanOrEqual(allowed);
+    }
   });
 
   it('drones drop out of the sky', () => {

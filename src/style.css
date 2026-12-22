@@ -31,15 +31,49 @@ body {
 
 /* ---------- HUD ---------- */
 
-.hud-bars {
+.hud-panel {
   position: absolute;
   left: 24px;
   bottom: 22px;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.hud-bars {
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: min(360px, 40vw);
   text-shadow: 0 1px 2px #000;
+}
+
+/* The body diagram: each zone whole, bleeding or dressed; armored zones get a steel outline. */
+.hud-figure {
+  width: 62px;
+  height: 115px;
+  flex: none;
+  filter: drop-shadow(0 1px 2px #000);
+}
+
+.hud-figure .zone {
+  fill: rgba(243, 238, 230, 0.35);
+  stroke: #1a1218;
+  stroke-width: 1;
+}
+
+.hud-figure .zone.armored {
+  stroke: #a9c6de;
+  stroke-width: 2;
+}
+
+.hud-figure .zone.bleeding {
+  fill: #e63946;
+  animation: hud-pulse 0.5s ease-in-out infinite alternate;
+}
+
+.hud-figure .zone.dressed {
+  fill: #e8d9b5;
 }
 
 .hud-row {
@@ -88,11 +122,15 @@ body {
   transition: width 120ms linear;
 }
 
-.hud-health .hud-fill {
+.hud-blood .hud-fill {
   background: linear-gradient(#ff5a5f, #c1121f);
 }
 
-.hud-health .hud-fill.low {
+.hud-blood .hud-fill.draining {
+  background: repeating-linear-gradient(-45deg, #ff5a5f 0 6px, #c1121f 6px 12px);
+}
+
+.hud-blood .hud-fill.low {
   animation: hud-pulse 0.5s ease-in-out infinite alternate;
 }
 
@@ -200,6 +238,41 @@ body {
   padding: 2px 5px;
   border-radius: 3px;
   white-space: nowrap;
+}
+
+.hud-bleeding {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ff6b6b;
+}
+
+/* Floating labels over enemies naming the zone a round struck. */
+.hit-markers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.hit-marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f3eee6;
+  text-shadow: 0 1px 2px #000;
+  white-space: nowrap;
+}
+
+.hit-marker.head {
+  font-size: 14px;
+  color: #ff5a5f;
+}
+
+.hit-marker.armor {
+  color: #a9c6de;
 }
 
 .hud-scrambled {

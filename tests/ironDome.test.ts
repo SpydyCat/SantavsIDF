@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Vec2, distance } from '../src/core/math';
 import { IRON_DOME } from '../src/content/bosses/ironDome';
+import { CALIBERS } from '../src/entities/ballistics';
 import { DOME, DomeCore } from '../src/entities/DomeCore';
 import type { Enemy } from '../src/entities/Enemy';
 import { InterceptorDrone } from '../src/entities/InterceptorDrone';
@@ -86,11 +87,11 @@ describe('launcher battery: interception', () => {
   it('never targets rifle rounds, and its armor lets only a fifth of their damage through', () => {
     const game = room();
     const b = battery(game);
-    game.projectiles.push(makeRound({ x: 0, z: 8.5 }, { x: 0, z: -1 }));
+    game.projectiles.push(makeRound({ x: 0, z: 8.5 }, { x: 0, z: -1 }, 0));
     const events = step(game, 30);
     expect(count(events, 'interceptorLaunched')).toBe(0);
     expect(events.find((e) => e.type === 'enemyHit')).toMatchObject({ blocked: true });
-    expect(b.health.current).toBeCloseTo(LAUNCHER.health - RIFLE.damage * (1 - LAUNCHER.armor), 9);
+    expect(b.health.current).toBeCloseTo(LAUNCHER.health - CALIBERS[RIFLE.caliber].damage * (1 - LAUNCHER.armor), 9);
     expect(b.flashTimer).toBe(0);
     expect(b.receiveHit({ kind: 'explosion', damage: 40, from: b.pos })).toEqual({ dealt: 40, blocked: false });
     expect(b.flashTimer).toBeGreaterThan(0);
@@ -359,7 +360,7 @@ describe('IronDomeRunner', () => {
     const runner = new IronDomeRunner(IRON_DOME);
     run(runner, 1);
     const target = runner.batteries[0]!;
-    const fireAtTarget = () => runner.game.projectiles.push(makeRound({ x: target.pos.x, z: target.pos.z + 3 }, { x: 0, z: -1 }));
+    const fireAtTarget = () => runner.game.projectiles.push(makeRound({ x: target.pos.x, z: target.pos.z + 3 }, { x: 0, z: -1 }, 0));
     fireAtTarget();
     expect(texts(run(runner, 20))).toEqual(IRON_DOME.lines.armorHint);
     fireAtTarget();

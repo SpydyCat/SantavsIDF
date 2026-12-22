@@ -22,8 +22,9 @@ export const DRONE = {
   retreatDistance: 5,
   /** Keeps clear of the level's outer walls. */
   boundsMargin: 1.5,
-  /** Flight height, for views. */
+  /** Flight height, and how far the body reaches above and below it (for rounds). */
   altitude: 2.2,
+  hullHalfHeight: 0.35,
 } as const;
 
 export type DroneState = 'idle' | 'approach' | 'retreat';
@@ -40,6 +41,8 @@ export class Drone extends Enemy {
     super(spawn, DRONE.radius, DRONE.health);
     this.flying = true;
     this.screenHeight = DRONE.altitude;
+    this.hullBottom = DRONE.altitude - DRONE.hullHalfHeight;
+    this.hullTop = DRONE.altitude + DRONE.hullHalfHeight;
     this.dropChance = 0.15;
   }
 

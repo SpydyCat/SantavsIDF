@@ -1,4 +1,5 @@
 import { type Vec2, scale } from '../core/math';
+import { CALIBERS, type Caliber, MUZZLE_HEIGHT } from './ballistics';
 import type { Team } from './hits';
 import { RIFLE } from './Rifle';
 
@@ -17,8 +18,15 @@ export interface Projectile {
   pos: Vec2;
   prevPos: Vec2;
   vel: Vec2;
+  /** Height above the ground, and at the start of the last step (for render interpolation). */
+  height: number;
+  prevHeight: number;
+  /** How much the height changes per unit travelled along the ground. Presents fly level. */
+  readonly slope: number;
+  /** The round fired; null for presents. */
+  readonly caliber: Caliber | null;
   readonly radius: number;
-  /** Damage to whatever it hits directly. */
+  /** Damage to whatever it hits directly (machines, for rounds: people are wounded by the caliber). */
   readonly damage: number;
   /** Seconds before it expires (presents explode when they expire). */
   life: number;
@@ -32,6 +40,8 @@ export const PRESENT = {
   life: 0.9,
   radius: 0.22,
   damage: 12,
+  /** Presents are thrown at this height and fly level. */
+  height: 1,
   explosion: { radius: 2.2, damage: 40 } as Explosive,
 } as const;
 
@@ -45,6 +55,10 @@ export function makePresent(pos: Vec2, dir: Vec2): Projectile {
     pos: { x: pos.x, z: pos.z },
     prevPos: { x: pos.x, z: pos.z },
     vel: scale(dir, PRESENT.speed),
+    height: PRESENT.height,
+    prevHeight: PRESENT.height,
+    slope: 0,
+    caliber: null,
     radius: PRESENT.radius,
     damage: PRESENT.damage,
     life: PRESENT.life,
@@ -53,34 +67,49 @@ export function makePresent(pos: Vec2, dir: Vec2): Projectile {
   };
 }
 
-/** One of Santa's rifle rounds. */
-export function makeRound(pos: Vec2, dir: Vec2): Projectile {
-  return {
-    id: nextProjectileId++,
-    kind: 'bullet',
-    team: 'santa',
-    pos: { x: pos.x, z: pos.z },
-    prevPos: { x: pos.x, z: pos.z },
-    vel: scale(dir, RIFLE.speed),
-    radius: RIFLE.radius,
-    damage: RIFLE.damage,
-    life: RIFLE.life,
-    explosive: null,
-    alive: true,
-  };
+/** One of Santa's rifle rounds, rising `slope` per unit travelled. */
+export function makeRound(pos: Vec2, dir: Vec2, slope: number): Projectile {
+  return bullet('santa', pos, dir, RIFLE.speed, slope, RIFLE.caliber, RIFLE.life, MUZZLE_HEIGHT, RIFLE.radius);
 }
 
-/** An enemy bullet. */
-export function makeBullet(pos: Vec2, dir: Vec2, speed: number, damage: number, life = 2): Projectile {
+export interface BulletOptions {
+  caliber?: Caliber;
+  /** Seconds before it expires. */
+  life?: number;
+  /** Height it is fired from. */
+  height?: number;
+}
+
+/** An enemy round, rising `slope` per unit travelled. */
+export function makeBullet(pos: Vec2, dir: Vec2, speed: number, slope: number, options: BulletOptions = {}): Projectile {
+  const { caliber = '5.56', life = 2, height = MUZZLE_HEIGHT } = options;
+  return bullet('enemy', pos, dir, speed, slope, caliber, life, height, 0.15);
+}
+
+function bullet(
+  team: Team,
+  pos: Vec2,
+  dir: Vec2,
+  speed: number,
+  slope: number,
+  caliber: Caliber,
+  life: number,
+  height: number,
+  radius: number,
+): Projectile {
   return {
     id: nextProjectileId++,
     kind: 'bullet',
-    team: 'enemy',
+    team,
     pos: { x: pos.x, z: pos.z },
     prevPos: { x: pos.x, z: pos.z },
     vel: scale(dir, speed),
-    radius: 0.15,
-    damage,
+    height,
+    prevHeight: height,
+    slope,
+    caliber,
+    radius,
+    damage: CALIBERS[caliber].damage,
     life,
     explosive: null,
     alive: true,

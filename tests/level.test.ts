@@ -102,8 +102,12 @@ function sabotageAll(runner: LevelRunner): PlayEvent[] {
 }
 
 /** Kills every enemy (as if Santa won each fight). */
+/** Kills every enemy, along with the bombs and rounds they already let go (one could kill Santa). */
 function clearEnemies(runner: LevelRunner): void {
-  for (const enemy of runner.game.enemies) runner.game.hitEnemy(enemy, { kind: 'present', damage: 1e6, from: enemy.pos });
+  const game = runner.game;
+  for (const enemy of game.enemies) game.hitEnemy(enemy, { kind: 'present', damage: 1e6, from: enemy.pos });
+  game.blasts = [];
+  game.projectiles = game.projectiles.filter((p) => p.team !== 'enemy');
 }
 
 function killSanta(runner: LevelRunner): void {
@@ -181,7 +185,10 @@ describe('LevelRunner objective chain', () => {
     const runner = new LevelRunner(testLevel());
     sabotageAll(runner);
     useAt(runner, { x: 0, z: -15 });
-    runner.game.addEnemy(new TechSoldier({ x: 3, z: -15 }));
+    // Stunned, so it only stands there: one burst could kill Santa.
+    const soldier = new TechSoldier({ x: 3, z: -15 });
+    soldier.stun(10);
+    runner.game.addEnemy(soldier);
     const before = runner.empBomb?.progress ?? -1;
     run(runner, 120);
     expect(runner.empBomb?.contested).toBe(true);

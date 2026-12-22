@@ -13,6 +13,7 @@ const CONTROLS: readonly [action: string, keyboardMouse: string, gamepad: string
   ['Candy-cane hook', 'Right mouse button', 'RB'],
   ['Sleigh-bell dash', 'Space / Left Shift', 'A / LB'],
   ['Silent Night (full spirit)', 'Q', 'Y'],
+  ['Field dressing (stops the bleeding)', 'H', 'D-pad down'],
   ['Interact', 'E', 'X'],
   ['Pause', 'Esc / P', 'Start'],
   ['Menus', 'Arrows, Enter, Esc, or the mouse', 'D-pad, A, B'],

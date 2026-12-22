@@ -2,12 +2,14 @@ import { type Vec2, add, angleOf, distance, fromAngle, lerpVec, normalize, rotat
 import { range } from '../core/random';
 import { segmentCircleT } from '../systems/combat';
 import { raycastBoxes } from '../world/collision';
+import { IDF_ARMOR } from './armor';
+import { MUZZLE_HEIGHT, stray } from './ballistics';
+import { CENTER_MASS } from './body';
 import { Enemy, type EnemyWorld } from './Enemy';
 import { makeBullet } from './Projectile';
 
 export const TECH_SOLDIER = {
   radius: 0.45,
-  health: 45,
   speed: 3.4,
   turnRate: 8,
   sightRange: 13,
@@ -21,14 +23,14 @@ export const TECH_SOLDIER = {
   windupTrack: 0.5,
   burstCount: 3,
   burstInterval: 0.11,
-  /** Random spread of each bullet, radians either side. */
+  /** Random spread of each bullet, radians either side: across, and up or down. */
   spread: 0.045,
+  verticalSpread: 0.05,
   /** Scrambled by an EMP: the laser sight swings this far either side, this fast, and bullets spray. */
   scrambledWobble: 0.35,
   scrambledWobbleRate: 11,
   scrambledSpread: 0.25,
   bulletSpeed: 14,
-  bulletDamage: 7,
   cooldownMin: 1.1,
   cooldownMax: 1.7,
   laserLength: 22,
@@ -53,7 +55,7 @@ export class TechSoldier extends Enemy {
   private strafeTimer = 0;
 
   constructor(spawn: Vec2, facing = 0) {
-    super(spawn, TECH_SOLDIER.radius, TECH_SOLDIER.health);
+    super(spawn, TECH_SOLDIER.radius, 'person', IDF_ARMOR);
     this.facing = facing;
     this.aim = fromAngle(facing);
     this.intendedAim = this.aim;
@@ -133,10 +135,15 @@ export class TechSoldier extends Enemy {
     if (this.stateTimer > 0) return;
     // A burst stops the moment the shooter leaves the screen.
     if (!this.onScreen(world)) return this.enterCooldown(this.randomCooldown(world));
-    const spread = this.scrambled ? TECH_SOLDIER.scrambledSpread : TECH_SOLDIER.spread;
+    // Wounded arms shake the aim; a scrambled sight sprays.
+    const shake = this.wounds?.spreadFactor ?? 1;
+    const spread = (this.scrambled ? TECH_SOLDIER.scrambledSpread : TECH_SOLDIER.spread) * shake;
+    const verticalSpread = (this.scrambled ? TECH_SOLDIER.scrambledSpread : TECH_SOLDIER.verticalSpread) * shake;
     const dir = rotate(this.aim, range(world.rng, -spread, spread));
     const muzzle = add(this.pos, scale(this.aim, this.radius + 0.25));
-    world.fire(makeBullet(muzzle, dir, TECH_SOLDIER.bulletSpeed, TECH_SOLDIER.bulletDamage));
+    // Aimed at Santa's center mass, then off by up to the vertical spread.
+    const aimSlope = (CENTER_MASS - MUZZLE_HEIGHT) / Math.max(1, distance(muzzle, world.santa.pos));
+    world.fire(makeBullet(muzzle, dir, TECH_SOLDIER.bulletSpeed, aimSlope + stray(world.rng) * verticalSpread));
     this.announce(world, 'strike');
     this.shotsLeft--;
     this.stateTimer = TECH_SOLDIER.burstInterval;

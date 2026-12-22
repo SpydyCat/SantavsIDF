@@ -177,6 +177,8 @@ export const scenarios = [
 
       const squad = (await game()).enemies.map((e) => e.type).sort().join(',');
       assert(squad === 'drone,shieldOperator,techSoldier,techSoldier', `unexpected squad: ${squad}`);
+      // Santa stands in the open on purpose: the scenario checks the attacks, not his survival.
+      await page.evaluate(() => window.__game.undying(true));
 
       // Santa stands still. The squad closes in and attacks, always from on screen.
       await waitFor(() => window.__game.enemies().some((e) => e.type === 'techSoldier' && e.state === 'windup'), 'a laser windup');
@@ -184,6 +186,7 @@ export const scenarios = [
       await waitFor(() => window.__game.blasts() > 0, 'a drone bomb telegraph');
       await shot('encounter-bomb');
       await waitFor(() => (window.__game.eventCounts().santaHit ?? 0) > 0, 'Santa to take a hit');
+      await shot('encounter-wounded');
       let state = await game();
       assert((state.counts.bark ?? 0) > 0, 'enemies should bark');
       assert(state.offscreen === 0, `${state.offscreen} enemy attack(s) started off screen`);
@@ -304,6 +307,8 @@ export const scenarios = [
       let state = await game();
       const kinds = state.devices.map((d) => d.kind).sort().join(',');
       assert(kinds === 'empCanister,empCanister,jammer,relay', `unexpected devices: ${kinds}`);
+      // The scenario checks the EMP devices; a lucky drone bomb must not end it.
+      await page.evaluate(() => window.__game.undying(true));
 
       // 1. Silent Night freezes the pair on their way in, so the shot is not a race against their AI. Their
       //    approach paths stay inside the canister's pulse, wherever they stop.

@@ -1,7 +1,7 @@
 import type { Vec2 } from './math';
 
 /** Discrete things the player can do. Each is reported once per press in {@link InputFrame.pressed}. */
-export type Action = 'fire' | 'present' | 'reload' | 'hook' | 'dash' | 'special' | 'interact' | 'pause';
+export type Action = 'fire' | 'present' | 'reload' | 'hook' | 'dash' | 'special' | 'interact' | 'firstAid' | 'pause';
 
 /** Menu navigation. Reported apart from game actions, by {@link Input.sampleMenu}. */
 export type MenuAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back';
@@ -57,6 +57,7 @@ const KEY_ACTIONS: Record<string, Action> = {
   KeyE: 'interact',
   KeyG: 'present',
   KeyR: 'reload',
+  KeyH: 'firstAid',
   Escape: 'pause',
   KeyP: 'pause',
 };
@@ -91,6 +92,7 @@ const PAD_ACTIONS: Record<number, Action> = {
   6: 'present', // LT
   7: 'fire', // RT
   9: 'pause', // Start
+  13: 'firstAid', // d-pad down
 };
 
 /** Standard-mapping gamepad buttons in menus: d-pad, A, B and Start. */

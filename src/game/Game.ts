@@ -1,14 +1,18 @@
-import { type Vec2, add, distance, fromAngle, length, lerpVec, normalize, rotate, scale, sub } from '../core/math';
+import { type Vec2, add, distance, dot, fromAngle, length, lerpVec, normalize, rotate, scale, sub } from '../core/math';
 import { type Rng, range, seededRng } from '../core/random';
 import { BARK_CHANCE, BARKS, type BarkKind, type BarkSpeaker } from '../content/barks';
+import { MUZZLE_HEIGHT, stray } from '../entities/ballistics';
 import { type Blast, type BlastSpec, makeBlast } from '../entities/Blast';
+import { CENTER_MASS } from '../entities/body';
 import { CandyCaneHook } from '../entities/CandyCaneHook';
 import type { Device, DeviceKind, DeviceWorld } from '../entities/devices';
 import type { Bounds, Enemy, EnemyType, EnemyWorld } from '../entities/Enemy';
 import { type Hit, type HitOutcome, NO_EFFECT, type Team } from '../entities/hits';
 import { type Pickup, cookies } from '../entities/Pickup';
 import { type Explosive, PRESENT, type Projectile, makePresent, makeRound } from '../entities/Projectile';
+import { RIFLE } from '../entities/Rifle';
 import { Santa, type SantaControls } from '../entities/Santa';
+import { WOUNDS } from '../entities/Wounds';
 import { explosionDamage } from '../systems/combat';
 import { EMP, EmpPulse } from '../systems/Emp';
 import { type Interceptor, makeInterceptor, stepInterceptor } from '../systems/interception';
@@ -45,6 +49,11 @@ export const SILENT_NIGHT_STUN = 4;
 /** Seconds of quiet after any bark, so lines can be read and do not talk over each other. */
 export const BARK_GAP = 2.2;
 
+/** Santa's rounds rise or dip to the height of an enemy whose body is within this far of the aim line. */
+const AIM_HEIGHT_TOLERANCE = 0.5;
+/** With nothing in front of him, Santa aims at center mass this far away. */
+const DEFAULT_AIM_DISTANCE = 8;
+
 const ALWAYS_ON_SCREEN: ScreenTest = { isOnScreen: () => true };
 
 /** The simulation: everything that happens in the world, with no rendering or DOM. */
@@ -79,6 +88,8 @@ export class Game {
   /** Enemies spawned by other enemies this step; they join after everyone has moved. */
   private spawned: Enemy[] = [];
   private santaDeathReported = false;
+  /** Enemies whose death has been reported (hit, blast or bleeding out). */
+  private readonly killsReported = new WeakSet<Enemy>();
   private barkCooldown = 0;
   /** The screen test of the step in progress. */
   private screen: ScreenTest = ALWAYS_ON_SCREEN;
@@ -131,8 +142,11 @@ export class Game {
     santa.update(dt, controls, this.solids);
     this.keepBehindBarriers();
     if (santa.justDashed) this.emit({ type: 'santaDashed', pos: { ...santa.pos } });
+    if (santa.justStartedFirstAid) this.emit({ type: 'firstAidStarted' });
+    if (santa.justDressed) this.emit({ type: 'firstAidFinished' });
 
-    if (santa.alive) {
+    // Hands busy with a dressing: no shooting, throwing, hooking or anything else.
+    if (santa.alive && !santa.applyingFirstAid) {
       const aim = controls.aim ?? fromAngle(santa.facing);
       if (controls.reload && santa.rifle.reload()) this.emit({ type: 'reloadStarted' });
       if (controls.firing && santa.rifle.trigger()) this.fireRound(aim);
@@ -161,12 +175,13 @@ export class Game {
     this.stepPulses(dt);
 
     this.collectPickups();
+    this.reportBleedOuts();
     this.enemies = this.enemies.filter((e) => e.alive);
     this.devices = this.devices.filter((d) => d.alive);
 
     if (!santa.alive && !this.santaDeathReported) {
       this.santaDeathReported = true;
-      this.emit({ type: 'santaDied' });
+      this.emit({ type: 'santaDied', cause: santa.wounds.cause });
     }
   }
 
@@ -174,7 +189,7 @@ export class Game {
   hitEnemy(enemy: Enemy, hit: Hit): HitOutcome {
     if (!enemy.alive) return NO_EFFECT;
     const outcome = enemy.receiveHit(hit);
-    this.emit({ type: 'enemyHit', enemyId: enemy.id, pos: { ...enemy.pos }, blocked: outcome.blocked });
+    this.emit({ type: 'enemyHit', enemyId: enemy.id, pos: { ...enemy.pos }, blocked: outcome.blocked, zone: outcome.zone ?? null });
     if (outcome.dealt > 0) this.spirit.add(outcome.dealt * SpiritMeter.PER_DAMAGE);
     if (!enemy.alive) this.onEnemyKilled(enemy);
     else if (outcome.dealt > 0) this.bark(enemy, 'hurt');
@@ -189,7 +204,9 @@ export class Game {
 
   hitSanta(hit: Hit): HitOutcome {
     const outcome = this.santa.receiveHit(hit);
-    if (outcome.dealt > 0) this.emit({ type: 'santaHit', damage: outcome.dealt });
+    if (outcome.dealt > 0 || outcome.blocked) {
+      this.emit({ type: 'santaHit', damage: outcome.dealt, zone: outcome.zone ?? null, blocked: outcome.blocked });
+    }
     return outcome;
   }
 
@@ -243,13 +260,19 @@ export class Game {
     return null;
   }
 
+  /** A blast hurts everything on the other team inside it; people near its center die outright. */
   explode(pos: Vec2, explosive: Explosive, team: Team): void {
     this.emit({ type: 'explosion', pos: { ...pos }, radius: explosive.radius, team });
+    const blastOn = (center: Vec2, radius: number): Hit | null => {
+      const edge = distance(center, pos) - radius;
+      const damage = explosionDamage(edge, explosive.radius, explosive.damage);
+      return damage > 0 ? { kind: 'explosion', damage, from: pos, fatal: edge < WOUNDS.blastKillShare * explosive.radius } : null;
+    };
     if (team === 'santa') {
       for (const enemy of this.enemies) {
         if (!enemy.alive) continue;
-        const damage = explosionDamage(distance(enemy.pos, pos) - enemy.radius, explosive.radius, explosive.damage);
-        if (damage > 0) this.hitEnemy(enemy, { kind: 'explosion', damage, from: pos });
+        const hit = blastOn(enemy.pos, enemy.radius);
+        if (hit) this.hitEnemy(enemy, hit);
       }
       for (const device of this.devices) {
         if (!device.alive || !device.shootable) continue;
@@ -257,22 +280,45 @@ export class Game {
         if (damage > 0) this.hitDevice(device, { kind: 'explosion', damage, from: pos });
       }
     } else {
-      const damage = explosionDamage(distance(this.santa.pos, pos) - this.santa.radius, explosive.radius, explosive.damage);
-      if (damage > 0) this.hitSanta({ kind: 'explosion', damage, from: pos });
+      const hit = blastOn(this.santa.pos, this.santa.radius);
+      if (hit) this.hitSanta(hit);
     }
   }
 
-  /** One round from the rifle. The last round of the magazine starts the reload. */
+  /**
+   * One round from the rifle, aimed at the height of whatever is in front of
+   * Santa and then off by up to the spread, across and up or down (wounded
+   * arms make it worse). The last round of the magazine starts the reload.
+   */
   private fireRound(aim: Vec2): void {
     const santa = this.santa;
-    this.shoot(aim, 'roundJammed', (dir, muzzle) => {
+    const shake = santa.wounds.spreadFactor;
+    const spread = range(this.rng, -RIFLE.spread, RIFLE.spread) * shake;
+    this.shoot(rotate(aim, spread), 'roundJammed', (dir, muzzle) => {
       this.emit({ type: 'shotFired', pos: muzzle, dir });
       // Pressed against a wall or the Dome's shell: the round stops there.
       const stopped =
         raycastBoxes(santa.pos, muzzle, this.solids, (b) => b.blocksShots) !== null || firstRingHit(santa.pos, muzzle, this.barriers) !== null;
-      if (!stopped) this.projectiles.push(makeRound(muzzle, dir));
+      if (stopped) return;
+      const slope = this.aimSlope(muzzle, aim) + stray(this.rng) * RIFLE.verticalSpread * shake;
+      this.projectiles.push(makeRound(muzzle, dir, slope));
     });
     if (santa.rifle.reloading) this.emit({ type: 'reloadStarted' });
+  }
+
+  /** The slope that carries a round from the muzzle to the aim height of the nearest enemy along `aim` (center mass if none). */
+  private aimSlope(muzzle: Vec2, aim: Vec2): number {
+    let best: { along: number; height: number } | null = null;
+    for (const enemy of this.enemies) {
+      if (!enemy.alive) continue;
+      const offset = sub(enemy.pos, muzzle);
+      const along = dot(offset, aim);
+      const across = Math.abs(offset.x * aim.z - offset.z * aim.x);
+      if (along <= 0 || across > enemy.radius + AIM_HEIGHT_TOLERANCE || (best && along >= best.along)) continue;
+      best = { along, height: enemy.aimHeight };
+    }
+    const target = best ?? { along: DEFAULT_AIM_DISTANCE, height: CENTER_MASS };
+    return (target.height - MUZZLE_HEIGHT) / Math.max(1, target.along);
   }
 
   private throwPresent(aim: Vec2): void {
@@ -369,7 +415,13 @@ export class Game {
     this.blasts = this.blasts.filter((b) => b.alive);
   }
 
+  /** Enemies who bled out this step die like any other. */
+  private reportBleedOuts(): void {
+    for (const enemy of this.enemies) if (!enemy.alive && !this.killsReported.has(enemy)) this.onEnemyKilled(enemy);
+  }
+
   private onEnemyKilled(enemy: Enemy): void {
+    this.killsReported.add(enemy);
     this.emit({ type: 'enemyKilled', enemyId: enemy.id, enemyType: enemy.type, pos: { ...enemy.pos } });
     this.spirit.add(SpiritMeter.PER_KILL);
     if (this.hook.target === enemy) this.hook.target = null;

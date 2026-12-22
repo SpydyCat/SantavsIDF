@@ -5,6 +5,7 @@ import { makePresent } from '../src/entities/Projectile';
 import { SANTA_TUNING } from '../src/entities/Santa';
 import { SHIELD_OPERATOR, ShieldOperator } from '../src/entities/ShieldOperator';
 import { TECH_SOLDIER, TechSoldier } from '../src/entities/TechSoldier';
+import { WOUNDS } from '../src/entities/Wounds';
 import type { GameEvent } from '../src/game/events';
 import { BARK_GAP, Game, type PlayerControls, type ScreenTest } from '../src/game/Game';
 import { boxAt, hasLineOfSight } from '../src/world/collision';
@@ -169,7 +170,7 @@ describe('Shield Operator', () => {
     expect(op.receiveHit({ kind: 'explosion', damage: 9, from: { x: 0.5, z: 3.5 } }).blocked).toBe(true);
     // 60° off the facing is still inside the 70° half-arc.
     expect(covers(op, { x: Math.sin(Math.PI / 3), z: 5 - Math.cos(Math.PI / 3) }).blocked).toBe(true);
-    expect(op.health.current).toBe(SHIELD_OPERATOR.health);
+    expect(op.health.current).toBe(WOUNDS.maxBlood);
 
     expect(covers(op, { x: 1.5, z: 5 }).dealt).toBe(10); // side, 90°
     expect(covers(op, { x: 0, z: 6 }).dealt).toBe(10); // behind
@@ -191,7 +192,7 @@ describe('Shield Operator', () => {
     const events = run(game, 30, new Screen(false));
     expect(ofType(events, 'enemyHit').every((e) => e.blocked)).toBe(true);
     expect(ofType(events, 'explosion')).toHaveLength(1);
-    expect(op.health.current).toBe(SHIELD_OPERATOR.health);
+    expect(op.health.current).toBe(WOUNDS.maxBlood);
   });
 
   it('the candy-cane hook breaks the shield and reports it straight away', () => {
@@ -263,13 +264,14 @@ describe('Drone', () => {
     expect(drone.pos.z).toBeLessThan(DRONE.dropRange + 0.01);
   });
 
-  it('its blast goes off after the fuse and hurts Santa inside the ring', () => {
+  it('its blast goes off after the fuse and kills a Santa who stayed at its center', () => {
     const { game } = droneGame();
     const screen = new Screen();
     runUntil(game, screen, () => game.blasts.length > 0);
     const events = run(game, Math.ceil(DRONE.blastFuse / DT) + 1, screen);
     expect(ofType(events, 'explosion')).toHaveLength(1);
-    expect(game.santa.health.current).toBe(SANTA_TUNING.maxHealth - DRONE.blastDamage);
+    expect(game.santa.alive).toBe(false);
+    expect(game.santa.wounds.cause).toBe('blast');
     expect(game.blasts).toHaveLength(0);
   });
 

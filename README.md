@@ -4,7 +4,7 @@ A 3/4 top-down action shooter and political satire. Santa's sleigh is shot down 
 
 See [Design_Doc.md](Design_Doc.md) for the full design and [MILESTONES.md](MILESTONES.md) for the build plan and progress.
 
-**Status:** the vertical slice is complete. It plays from start to finish: title screen, Act 0, the **EMP** level, **THE IRON DOME** boss, then the end-of-slice screen, with synthesized sound effects, screen shake and hit-stop. It holds 60 fps on a desktop GPU. Next, the game becomes a hardcore tactical shooter: body zones, bleeding and armor, drones that flush Santa out of cover, hold-to-aim scopes, a tutorial at the crash site and a gunsmith (MILESTONES.md, M15 to M21).
+**Status:** the vertical slice is complete. It plays from start to finish: title screen, Act 0, the **EMP** level, **THE IRON DOME** boss, then the end-of-slice screen, with synthesized sound effects, screen shake and hit-stop. It holds 60 fps on a desktop GPU. It is becoming a hardcore tactical shooter (MILESTONES.md, M15 to M21). Body zones, bleeding and armor are in (M15). Next come drones that flush Santa out of cover, hold-to-aim scopes, a tutorial at the crash site and a gunsmith.
 
 ## Tech
 
@@ -39,6 +39,8 @@ npm run perf       # builds, plays the busiest fights and the densest stretch of
 The game opens on the title screen. **Start** plays Act 0 and then the slice. **Continue** restarts the furthest stage reached. Settings (music and sound-effect volume, screen shake) and progress are kept in the browser's `localStorage`. Esc, P, Start or the on-screen button pauses.
 
 Santa fights with a rifle (hold the left mouse button or RT, reload with R or B) and throws presents that explode (G or LT). Armor shrugs off the rifle, so the Iron Dome's batteries and radar truck need presents. The in-game Controls screen lists every binding.
+
+Santa dies fast, and so does everyone he shoots. Every round has a height and strikes a body zone. A headshot kills; a chest hit usually does; the stomach can take one hit, not three. Arm and leg hits bleed, spoil his aim and slow him. Helmets and plates stop some rounds. Field dressings (H or d-pad down, three a mission) stop the bleeding, and cookies restore blood. Cover stops every bullet. The HUD's body diagram shows each wound.
 
 Browsers keep a page silent until it is clicked or a key is pressed, so the sound starts on the first press. A gamepad button does not count for this.
 

@@ -83,6 +83,7 @@ Everyone made of flesh, Santa included, follows the same rules.
   * Arms: bleeding, a shaky aim and slow reloads.  
   * Legs: bleeding, a limp and a shorter dash.  
 * **Bleeding** drains blood until a field dressing stops it.  
+* **Explosions** kill near their center; further out, shrapnel wounds the leg facing the blast, and the stomach too when it is close. A dash on sound legs still clears every telegraphed blast.  
 * **Armor** is worn per body part. It stops a round whose penetration is below its rating, and a stopped round still bruises. Santa buys his at the workshop; IDF soldiers wear helmets and plates.  
 * **Cover stops bullets.** Only drones fly over it, so hiding never works for long.  
 * **Machines** (drones, launchers, vehicles, the Dome) have no body zones: health and armor only.  

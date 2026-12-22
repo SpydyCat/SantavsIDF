@@ -23,7 +23,6 @@ export const DOME = {
   ringWindup: 0.6,
   ringBullets: 14,
   bulletSpeed: 6.5,
-  bulletDamage: 8,
   bulletLife: 1.2,
   /** Seconds on screen before the first purge, and between purges. */
   purgeFirst: 6,
@@ -61,6 +60,7 @@ export class DomeCore extends Enemy {
     this.alerted = true;
     this.dropChance = 0;
     this.screenHeight = DOME.screenHeight;
+    this.hullTop = 3;
     this.shell = { center: { ...pos }, radius: DOME.shellRadius, gapAngle: 0, gapHalfWidth: DOME.gapHalfWidth };
   }
 
@@ -146,7 +146,7 @@ export class DomeCore extends Enemy {
     for (let i = 0; i < DOME.ringBullets; i++) {
       const dir = fromAngle(offset + i * step);
       const muzzle = add(this.pos, scale(dir, this.radius + 0.2));
-      world.fire(makeBullet(muzzle, dir, DOME.bulletSpeed, DOME.bulletDamage, DOME.bulletLife));
+      world.fire(makeBullet(muzzle, dir, DOME.bulletSpeed, 0, { life: DOME.bulletLife }));
     }
     this.announce(world, 'strike');
   }

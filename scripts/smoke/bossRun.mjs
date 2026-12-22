@@ -1,11 +1,12 @@
 // M8 smoke: a scripted kill of THE IRON DOME (src/content/bosses/ironDome.ts), all three phases.
 // Phase 1: walk inside each battery's minimum range (where it cannot intercept) and shoot it down.
 // Phase 2: chase the radar truck, popping EMP canisters as it drives past them. Phase 3: circle the
-// shell to its gap, step inside and overload the core. Santa's health is topped up with the `heal`
-// testing cheat so the run cannot fail on bad luck; everything else is played for real.
+// shell to its gap, step inside and overload the core. Santa's blood is topped up with the `heal`
+// testing cheat and lethal wounds are cancelled by the `undying` one, so the run cannot fail on bad
+// luck (it reports how many deaths were cancelled); everything else is played for real.
 
 import { autopilot, frameWaiter } from './pilot.mjs';
-import { cheatHeal, reportPlay, soundCounts } from './telemetry.mjs';
+import { cheatHeal, cheatUndying, reportPlay, soundCounts } from './telemetry.mjs';
 
 const RUN_TIMEOUT = 300_000;
 /** Phase 1: how close to stand to a battery (its minimum range is 3.5). */
@@ -45,6 +46,7 @@ export const bossRun = {
     assert((await page.evaluate(() => window.__game.mode)) === 'boss', 'the boss screen should be running');
     // Counted from here, so the checks hold when the fight is played as part of the whole slice.
     const soundsBefore = await soundCounts(page);
+    await cheatUndying(page);
     let cheatHealed = 0;
     let state = await snapshot();
     assert(state.boss.phase === 1 && state.boss.batteries.length === 3, `the fight should open on three batteries: ${JSON.stringify(state.boss)}`);

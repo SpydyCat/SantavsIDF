@@ -3,8 +3,8 @@ import type { MenuState } from './ui/MenuStack';
 
 /**
  * A window-level hook the smoke tests use to read game state. It exists in
- * every build. Apart from `fillSpirit` and `heal` (testing cheats in a
- * single-player game) it only reads state.
+ * every build. Apart from `fillSpirit`, `heal` and `undying` (testing cheats
+ * in a single-player game) it only reads state.
  */
 export interface BaseDebugHook {
   /** Which screen is running ("arena", "level", "boss", "gallery"). */
@@ -35,10 +35,19 @@ export interface ArenaDebugHook extends BaseDebugHook {
     z: number;
     facing: number;
     dashing: boolean;
-    invulnerable: boolean;
     /** 0 when a dash is ready; above 0 for the cooldown after a dash. */
     dashCooldown: number;
+    /** Blood left: Santa's health. */
     hp: number;
+    /** Blood lost per second. */
+    bleeding: number;
+    /** Body zones wounded so far. */
+    wounded: string[];
+    /** Field dressings left, and whether one is going on now. */
+    dressings: number;
+    applyingFirstAid: boolean;
+    /** Deaths the undying cheat has prevented. */
+    cheatedDeaths: number;
     /** Rounds left in the rifle's magazine. */
     rounds: number;
     reloading: boolean;
@@ -99,8 +108,10 @@ export interface ArenaDebugHook extends BaseDebugHook {
   /** Pixel position of a world point at shot height, for aiming the mouse in tests. */
   toScreen(x: number, z: number): { x: number; y: number };
   fillSpirit(): void;
-  /** Restores Santa to full health, so a scripted fight cannot fail on bad luck. */
+  /** Restores Santa's blood and clears his wounds, so a scripted fight cannot fail on bad luck. */
   heal(): void;
+  /** Testing cheat: wounds that would kill Santa leave him on 1 blood instead (counted in `santa().cheatedDeaths`). */
+  undying(on: boolean): void;
 }
 
 /** The EMP level (?level=emp) adds its progress and a path query for the scripted playthrough. */

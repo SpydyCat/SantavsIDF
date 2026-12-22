@@ -1,10 +1,9 @@
 import { CapsuleGeometry, Group, Mesh } from 'three';
 import type { AssetLibrary } from '../../assets/AssetLibrary';
 import type { ModelKey } from '../../assets/manifest';
-import { angleOf, lerpVec } from '../../core/math';
+import { angleOf, lerp, lerpVec } from '../../core/math';
 import type { Team } from '../../entities/hits';
 import type { Projectile } from '../../entities/Projectile';
-import { SHOT_HEIGHT } from '../../game/aim';
 import { noOutline, toonMaterial } from '../toon';
 import type { EntityView } from './ViewPool';
 
@@ -30,7 +29,7 @@ class PresentView implements EntityView {
 
   update(p: Projectile, alpha: number, time: number): void {
     const pos = lerpVec(p.prevPos, p.pos, alpha);
-    this.root.position.set(pos.x, SHOT_HEIGHT, pos.z);
+    this.root.position.set(pos.x, lerp(p.prevHeight, p.height, alpha), pos.z);
     this.spinner.rotation.set(time * 9 + p.id, time * 7, 0);
   }
 }
@@ -43,12 +42,15 @@ class BulletView implements EntityView {
     if (team === 'santa') noOutline(mesh);
     mesh.rotation.x = Math.PI / 2; // capsule lies along +Z
     this.root.add(mesh);
+    this.root.rotation.order = 'YXZ';
   }
 
   update(p: Projectile, alpha: number): void {
     const pos = lerpVec(p.prevPos, p.pos, alpha);
-    this.root.position.set(pos.x, SHOT_HEIGHT, pos.z);
+    this.root.position.set(pos.x, lerp(p.prevHeight, p.height, alpha), pos.z);
     this.root.rotation.y = angleOf(p.vel);
+    // Tilted along its climb or dip: a negative turn about X lifts +Z.
+    this.root.rotation.x = -Math.atan(p.slope);
   }
 }
 

@@ -1,3 +1,4 @@
+import type { CauseOfDeath } from '../entities/Wounds';
 import type { Mission } from '../game/Mission';
 import { button } from '../ui/MenuStack';
 import type { Engine } from './Engine';
@@ -24,6 +25,15 @@ export interface MissionMenuText {
   /** The game-over card's line under SANTA IS DOWN. */
   gameOverBody: string;
 }
+
+/** The game-over card's first line: what killed Santa. Jolly does not stop a bullet. */
+const CAUSE_LINES: Record<CauseOfDeath, string> = {
+  head: 'Headshot. Jolly does not stop a bullet.',
+  chest: 'Shot through the chest.',
+  stomach: 'Gut-shot one time too many. Christmas is ruined.',
+  blast: 'Caught at the heart of the blast.',
+  bloodLoss: 'Bled out. Dress your wounds: H / D-pad down.',
+};
 
 /** Seconds the game-over and complete cards ignore input, so a held fire or dash cannot skip them. */
 const CARD_READ_LOCK = 0.8;
@@ -72,11 +82,17 @@ export class MissionMenus {
     this.engine.menus.push({
       id: 'gameOver',
       title: 'SANTA IS DOWN',
-      body: this.text.gameOverBody,
+      body: this.gameOverBody(),
       items: [button(this.text.retry, () => this.retry()), button('Quit to title', () => this.exits.onQuit())],
       onBack: null,
       readLock: CARD_READ_LOCK,
     });
+  }
+
+  /** What killed Santa (when known), then the stage's own line. */
+  private gameOverBody(): string {
+    const cause = this.runner.game.santa.wounds.cause;
+    return cause ? `${CAUSE_LINES[cause]}\n${this.text.gameOverBody}` : this.text.gameOverBody;
   }
 
   complete(title: string, body: string, summary: StageSummary): void {

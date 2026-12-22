@@ -15,13 +15,16 @@ const SAMPLES: { [K in PlayEvent['type']]: Extract<PlayEvent, { type: K }> } = {
   presentFired: { type: 'presentFired', pos: AT },
   presentFizzled: { type: 'presentFizzled', pos: AT },
   explosion: { type: 'explosion', pos: AT, radius: 1, team: 'santa' },
-  enemyHit: { type: 'enemyHit', enemyId: 1, pos: AT, blocked: false },
+  enemyHit: { type: 'enemyHit', enemyId: 1, pos: AT, blocked: false, zone: 'chest' },
   enemyKilled: { type: 'enemyKilled', enemyId: 1, enemyType: 'techSoldier', pos: AT },
   enemyAttack: { type: 'enemyAttack', enemyId: 1, enemyType: 'techSoldier', pos: AT, height: 1, phase: 'strike' },
   shieldBroken: { type: 'shieldBroken', enemyId: 1, pos: AT, facing: 0 },
   bark: { type: 'bark', enemyId: 1, text: 'Halt!' },
-  santaHit: { type: 'santaHit', damage: 10 },
-  santaDied: { type: 'santaDied' },
+  santaHit: { type: 'santaHit', damage: 10, zone: 'chest', blocked: false },
+  santaDied: { type: 'santaDied', cause: 'chest' },
+  firstAidStarted: { type: 'firstAidStarted' },
+  firstAidFinished: { type: 'firstAidFinished' },
+  roundGrounded: { type: 'roundGrounded', pos: AT },
   santaDashed: { type: 'santaDashed', pos: AT },
   pickup: { type: 'pickup', kind: 'cookies', pos: AT },
   silentNight: { type: 'silentNight', pos: AT },
@@ -66,7 +69,12 @@ function everyEvent(): PlayEvent[] {
     events.push({ ...SAMPLES.enemyKilled, enemyType });
     events.push({ ...SAMPLES.enemyAttack, enemyType, phase: 'windup' }, { ...SAMPLES.enemyAttack, enemyType, phase: 'strike' });
   }
-  events.push({ ...SAMPLES.explosion, team: 'enemy' }, { ...SAMPLES.enemyHit, blocked: true }, { ...SAMPLES.bossPhase, phase: 4 });
+  events.push(
+    { ...SAMPLES.explosion, team: 'enemy' },
+    { ...SAMPLES.enemyHit, blocked: true },
+    { ...SAMPLES.enemyHit, zone: 'head' },
+    { ...SAMPLES.bossPhase, phase: 4 },
+  );
   return events;
 }
 

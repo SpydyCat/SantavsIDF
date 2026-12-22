@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec2 } from '../src/core/math';
+import { CALIBERS } from '../src/entities/ballistics';
 import { HOOK_TUNING } from '../src/entities/CandyCaneHook';
 import { Enemy } from '../src/entities/Enemy';
 import { cookies } from '../src/entities/Pickup';
@@ -7,6 +8,7 @@ import { PRESENT, makeBullet } from '../src/entities/Projectile';
 import { RIFLE } from '../src/entities/Rifle';
 import { SANTA_TUNING } from '../src/entities/Santa';
 import { TrainingDummy } from '../src/entities/TrainingDummy';
+import { WOUNDS } from '../src/entities/Wounds';
 import type { GameEvent } from '../src/game/events';
 import { Game, type PlayerControls, SILENT_NIGHT_STUN, type ScreenTest } from '../src/game/Game';
 import { SpiritMeter } from '../src/systems/SpiritMeter';
@@ -32,8 +34,8 @@ const down: Vec2 = { x: 0, z: 1 };
 class Grunt extends Enemy {
   readonly type = 'techSoldier' as const;
   shieldBroken = false;
-  constructor(spawn: Vec2) {
-    super(spawn, 0.45, 100);
+  constructor(spawn: Vec2, health: number | 'person' = 100) {
+    super(spawn, 0.45, health);
   }
   override breakShield(): void {
     this.shieldBroken = true;
@@ -65,9 +67,10 @@ describe('rifle', () => {
     game.addEnemy(dummy);
     const events = [...run(game, 1, shoot), ...run(game, 30)];
     expect(count(events, 'shotFired')).toBe(1);
-    expect(dummy.health.current).toBe(60 - RIFLE.damage);
+    const damage = CALIBERS[RIFLE.caliber].damage;
+    expect(dummy.health.current).toBe(60 - damage);
     expect(count(events, 'explosion')).toBe(0);
-    expect(game.spirit.value).toBeCloseTo(RIFLE.damage * SpiritMeter.PER_DAMAGE, 9);
+    expect(game.spirit.value).toBeCloseTo(damage * SpiritMeter.PER_DAMAGE, 9);
   });
 
   it('fires ten rounds a second while the trigger is held', () => {
@@ -245,24 +248,43 @@ describe('Silent Night', () => {
 });
 
 describe('Santa taking damage', () => {
-  it('an enemy bullet hurts Santa, then he is briefly invulnerable', () => {
+  /** A level round at `height`, flying at Santa from `z` units south. */
+  const roundAt = (height: number, z = 3) => makeBullet({ x: 0, z }, { x: 0, z: -1 }, 12, 0, { height });
+
+  it('a round wounds the zone it strikes, and a second one lands right after: no invulnerability', () => {
     const game = new Game(emptyLevel());
-    game.projectiles.push(makeBullet({ x: 0, z: 3 }, { x: 0, z: -1 }, 12, 15));
+    game.projectiles.push(roundAt(0.5));
     const events = run(game, 30);
-    expect(count(events, 'santaHit')).toBe(1);
-    expect(game.santa.health.current).toBe(85);
-    expect(game.santa.isInvulnerable).toBe(true);
-    game.projectiles.push(makeBullet({ x: 0, z: 2 }, { x: 0, z: -1 }, 12, 15));
+    const hits = events.filter((e) => e.type === 'santaHit');
+    expect(hits).toEqual([{ type: 'santaHit', damage: WOUNDS.limb.blood, zone: 'rightLeg', blocked: false }]);
+    expect(game.santa.wounds.bleeding).toBe(WOUNDS.limb.bleed);
+    game.projectiles.push(roundAt(0.5, 2));
     run(game, 10);
-    expect(game.santa.health.current).toBe(85);
+    expect(game.santa.wounds.hitsOn('rightLeg')).toBe(2);
   });
 
-  it('a dashing Santa lets bullets pass through', () => {
+  it('a round over Santa\'s head flies on', () => {
     const game = new Game(emptyLevel());
-    game.projectiles.push(makeBullet({ x: 0, z: 1.5 }, { x: 0, z: -1 }, 30, 15));
-    run(game, 1, { ...idle, move: { x: 1, z: 0 }, dash: true });
-    run(game, 8, { ...idle, move: { x: 1, z: 0 } });
+    game.projectiles.push(roundAt(1.9));
+    const events = run(game, 30);
+    expect(count(events, 'santaHit')).toBe(0);
     expect(game.santa.health.current).toBe(SANTA_TUNING.maxHealth);
+  });
+
+  it('a headshot kills Santa, and the death names it', () => {
+    const game = new Game(emptyLevel());
+    game.projectiles.push(roundAt(1.6));
+    const events = run(game, 30);
+    expect(game.santa.alive).toBe(false);
+    expect(events.filter((e) => e.type === 'santaDied')).toEqual([{ type: 'santaDied', cause: 'head' }]);
+  });
+
+  it('a dashing Santa is hit all the same', () => {
+    const game = new Game(emptyLevel());
+    game.projectiles.push(makeBullet({ x: 0, z: 1.5 }, { x: 0, z: -1 }, 30, 0, { height: 0.5 }));
+    run(game, 1, { ...idle, move: { x: 0, z: 1 }, dash: true });
+    run(game, 8, { ...idle, move: { x: 0, z: 1 } });
+    expect(game.santa.health.current).toBeLessThan(SANTA_TUNING.maxHealth);
   });
 
   it('reports death exactly once', () => {
@@ -272,10 +294,39 @@ describe('Santa taking damage', () => {
     expect(count(events, 'santaDied')).toBe(1);
   });
 
-  it('enemy explosions hurt Santa', () => {
+  it('an enemy explosion kills Santa near its center and wounds his leg toward its edge', () => {
+    const near = new Game(emptyLevel());
+    near.explode({ x: 0, z: 0.5 }, { radius: 2, damage: 20 }, 'enemy');
+    expect(near.santa.alive).toBe(false);
+    expect(near.santa.wounds.cause).toBe('blast');
+    const far = new Game(emptyLevel());
+    far.explode({ x: 0, z: 1.9 }, { radius: 2, damage: 20 }, 'enemy');
+    expect(far.santa.alive).toBe(true);
+    expect(far.santa.health.current).toBeLessThan(SANTA_TUNING.maxHealth);
+    expect(far.santa.wounds.bleeding).toBeGreaterThan(0);
+  });
+
+  it('a field dressing stops the bleeding; meanwhile Santa cannot shoot', () => {
     const game = new Game(emptyLevel());
-    game.explode({ x: 0, z: 1 }, { radius: 2, damage: 20 }, 'enemy');
-    expect(game.santa.health.current).toBeLessThan(SANTA_TUNING.maxHealth);
+    game.projectiles.push(roundAt(0.5));
+    run(game, 30);
+    const started = run(game, 1, { ...idle, firstAid: true, firing: true, aim: down });
+    expect(count(started, 'firstAidStarted')).toBe(1);
+    expect(count(started, 'shotFired')).toBe(0);
+    const events = run(game, Math.ceil(SANTA_TUNING.firstAidTime / DT) + 1, { ...idle, firing: true, aim: down });
+    expect(count(events, 'firstAidFinished')).toBe(1);
+    expect(game.santa.wounds.bleeding).toBe(0);
+    expect(game.santa.dressings).toBe(SANTA_TUNING.dressings - 1);
+    expect(count(events, 'shotFired')).toBeGreaterThan(0);
+  });
+
+  it('an enemy that bleeds out still counts as a kill', () => {
+    const game = new Game(emptyLevel());
+    const grunt = new Grunt({ x: 0, z: 5 }, 'person');
+    game.addEnemy(grunt);
+    grunt.wounds!.bleeding = 50;
+    const events = run(game, 150);
+    expect(events.filter((e) => e.type === 'enemyKilled').map((e) => e.type === 'enemyKilled' && e.enemyId)).toEqual([grunt.id]);
   });
 });
 

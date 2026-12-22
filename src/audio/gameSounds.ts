@@ -37,7 +37,8 @@ export function soundsFor(event: PlayEvent): SoundCue[] {
     case 'explosion':
       return [{ id: event.team === 'santa' ? 'presentPop' : 'blast', pos: event.pos }];
     case 'enemyHit':
-      return [{ id: event.blocked ? 'shieldBlock' : 'enemyHit', pos: event.pos }];
+      if (event.blocked) return [{ id: 'shieldBlock', pos: event.pos }];
+      return [{ id: event.zone === 'head' ? 'headshot' : 'enemyHit', pos: event.pos }];
     case 'enemyKilled':
       if (event.enemyType === 'domeCore') return [];
       if (BOSS_PARTS.has(event.enemyType)) return [{ id: 'blast', pos: event.pos }, { id: 'enemyKilled', pos: event.pos }];
@@ -50,7 +51,9 @@ export function soundsFor(event: PlayEvent): SoundCue[] {
     case 'shieldBroken':
       return [{ id: 'shieldBreak', pos: event.pos }];
     case 'santaHit':
-      return [{ id: 'santaHurt' }];
+      return [{ id: event.blocked ? 'shieldBlock' : 'santaHurt' }];
+    case 'firstAidStarted':
+      return [{ id: 'bandage' }];
     case 'santaDied':
       return [{ id: 'santaDown' }];
     case 'santaDashed':

@@ -69,7 +69,7 @@ async function idle(page, ms) {
   await page.waitForTimeout(ms);
 }
 
-/** Holds fire on the nearest enemy, strafing, with Santa's health topped up so the fight lasts. */
+/** Holds fire on the nearest enemy, strafing, with Santa topped up and undying so the fight lasts. */
 async function fight(page, ms) {
   const moves = ['KeyA', 'KeyD'];
   let held = null;
@@ -78,6 +78,7 @@ async function fight(page, ms) {
   for (let i = 0; Date.now() < end; i++) {
     const target = await page.evaluate(() => {
       const game = window.__game;
+      game.undying(true);
       if (game.santa().hp < 60) game.heal();
       const santa = game.santa();
       const enemies = game.enemies().filter((e) => e.type !== 'domeCore');
@@ -97,7 +98,7 @@ async function fight(page, ms) {
   await page.mouse.up();
 }
 
-/** Walks the level toward relay A along the game's own path, holding fire on the nearest enemy, health topped up. */
+/** Walks the level toward relay A along the game's own path, holding fire on the nearest enemy, topped up and undying. */
 async function advance(page, ms) {
   const held = new Set();
   const hold = async (key, on) => {
@@ -112,6 +113,7 @@ async function advance(page, ms) {
     while (Date.now() < end) {
       const plan = await page.evaluate(([x, z]) => {
         const game = window.__game;
+        game.undying(true);
         if (game.santa().hp < 60) game.heal();
         const santa = game.santa();
         const enemies = game.enemies();

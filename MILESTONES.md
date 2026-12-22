@@ -523,14 +523,57 @@ Answers to the follow-up questions:
 - **Autopilots.** The smoke test's cheat (it heals) also cancels lethal wounds, and each run reports how many it cancelled. M21 teaches the autopilots to use cover.
 - **Docs.** Design Doc §4, CLAUDE.md, README.
 
-- [ ] Shot height and vertical spread: rounds can fly over or hit the ground
-- [ ] Body zones and wounds for Santa, Tech Soldiers and Shield Operators
-- [ ] Calibers, armor and penetration; enemies wear helmets and plates
-- [ ] Bleeding, field dressings (H / d-pad down), cookies restore blood
-- [ ] No invulnerability after hits or during the dash
-- [ ] Explosions wound by distance
-- [ ] HUD body diagram, blood, bleeding and dressings; zone hit markers
-- [ ] Balance rules rewritten; unit tests; smoke runs updated
+- [x] Shot height and vertical spread: rounds can fly over or hit the ground
+- [x] Body zones and wounds for Santa, Tech Soldiers and Shield Operators
+- [x] Calibers, armor and penetration; enemies wear helmets and plates
+- [x] Bleeding, field dressings (H / d-pad down), cookies restore blood
+- [x] No invulnerability after hits or during the dash
+- [x] Explosions wound by distance
+- [x] HUD body diagram, blood, bleeding and dressings; zone hit markers
+- [x] Balance rules rewritten; unit tests; smoke runs updated
+
+**Built:**
+
+- **Logic.** Four new modules hold the rules: `ballistics.ts` (calibers), `body.ts` (zones), `armor.ts` and `Wounds.ts`.
+  - **Rounds** fly at 1.3 above the ground and carry a slope. The vertical spread tilts it: 0.035 for Santa's rifle, 0.05 for Tech Soldiers. Santa aims at the height of the enemy nearest his aim line; with none there, he aims at center mass 8 units out.
+  - **Stopping.** A round that reaches the ground stops with a dust puff. Cover stops every round, whatever its height.
+  - **Strikes.** Machines are struck by height range: drones fly at 2.2, so Santa's rounds climb to them. Presents hit anything they touch, as before.
+  - **Rolls.** Armor and fatal rolls come from the game's seeded random numbers, so tests repeat exactly.
+- **Blood and wounds** for Santa, Tech Soldiers and Shield Operators: 100 blood.
+  - **Chest:** 40 blood and 2 a second of bleeding, when it does not kill.
+  - **Stomach:** 25 blood and 1.5 a second.
+  - **Arm or leg:** 12 blood and 0.75 a second.
+  - **Caliber scaling.** Blood costs scale with the caliber: 7.62 costs 1.25 times as much as 5.56, .50 twice as much.
+  - **Armor:** Tech Soldiers wear a helmet and a plate rated 2. Shield Operators wear a helmet. A 5.56 round has penetration 2, so each stops half of Santa's rounds. A stopped round costs 6 blood, sparks, and shows HELMET or PLATE over the soldier.
+  - **Bleeding out.** A soldier who bleeds out counts as a kill.
+- **Explosions** kill when the body's edge is within 40% of the blast's radius from its center. Further out, shrapnel wounds the leg facing the blast, and the stomach too when the blast still costs 25 blood or more.
+- **Santa.**
+  - **Hits.** No invulnerability after a hit or during a dash. A dash on sound legs still clears every telegraphed blast (balance rule).
+  - **Wounds.** A wounded leg slows him to 60% and shortens the dash to 60%; two take the dash away. A wounded arm widens his spread by 75% and slows reloads by 40%.
+  - **Dressings.** Three field dressings a mission (H / d-pad down) take 2 seconds, walking at 40% with no shooting. They stop the bleeding and dress every wound: a dressed leg slows him only to 85%, a dressed arm widens the spread by only 30%.
+  - **Cookies** restore 30 blood but do not stop the bleeding.
+- **Screen.**
+  - **HUD.** The health bar becomes Blood, striped while it drains. A body diagram beside the bars shows each zone whole, bleeding or dressed; armored zones get a steel outline. A red line gives the bleeding rate and the dressing key. An Aid pip counts the dressings and fills while one is applied.
+  - **Enemies.** Hits show the zone they struck (HEAD, CHEST, STOMACH, ARM, LEG), and headshots get their own sound.
+  - **Rounds** are drawn at their real height, tilted along their climb or dip.
+  - **Controls.** The Controls screen lists the field dressing.
+  - **Beyond the plan:** the game-over card first says what killed Santa: "Headshot. Jolly does not stop a bullet.", "Bled out. Dress your wounds: H / D-pad down." and so on.
+- **Balance rules** (`tests/balance.test.ts`), measured over 40 seeds:
+  - **One burst kills:** one Tech Soldier burst from 8 units kills a Santa standing in the open 34 times in 40.
+  - **Cover:** a fan of rounds at every height, from shins to over the head, never gets through a crate. The same fan in the open hits Santa.
+  - **Santa's rifle:** it drops an armored Tech Soldier at 8 units in 0.18 to 0.88 s.
+    - **Deviation from the plan:** the rule is "within a second", not "in about a second". Both sides now die fast, and the plan's wording would have set a lower limit that the hardcore rules break.
+  - **Rules that hold for every caliber:** a headshot that gets through kills; a first stomach hit never does; a limb hit never kills alone.
+  - **Kept:** every attack that can kill is telegraphed for at least half a second; presents kill soldiers and beat a launcher battery's armor; the riot shield stops the rifle from the front.
+  - **Dropped:** "no one-shots" and "an idle Santa wears down slowly".
+- **Tests.** `npm run check`: 288 unit tests (260 before) and all 16 smoke scenarios pass. New: `tests/wounds.test.ts` (21 tests) and 3 more balance rules. `tests/game.test.ts` has 7 new or rewritten tests: a second hit right after the first, a round over the head, a headshot, a dash that is hit all the same, blasts near and far, a field dressing, and bleeding out.
+- **Smoke.**
+  - **Cheats.** The level and boss autopilots, the encounter and emp scenarios, and the perf fights turn on the undying cheat. A wound that would kill leaves Santa on 1 blood, and the run reports how many deaths the cheat cancelled.
+  - **Cancelled deaths.** The autopilot never takes cover, and it shows: in the full check, 7 cancelled deaths in the EMP level and 10 in THE IRON DOME. The campaign's second pass through them had 12 and 8.
+  - **Screenshot.** The encounter scenario takes a new one, `encounter-wounded`.
+- **Perf.** Every scene holds 60 fps, and CPU work stays under half a frame.
+  - **Hitches.** The level scene shows one or two single long frames a run (66 to 100 ms; 2, 1 and 2 missed refreshes in three runs, within the 1% budget). On M14 it showed 0, 0 and 1 (at most 50 ms).
+  - **Likely cause.** Effects compile shader programs mid-play. Each effect frees its own material when it ends, so the program is dropped and compiled again the next time. That is older than M15; the wounds just make the scene play differently. The long frames don't line up exactly with the compiles, so this is the likely cause, not a proven one. Logged for M21.
 
 ## M16: Drones flush Santa out of cover
 
@@ -711,9 +754,11 @@ Answers to the follow-up questions:
   - Missiles, the bullet ring and the purge get lethal centers.
   - The ring's gaps are wide enough to read and dash through.
 - **Autopilots** learn cover, first aid and aiming, so their runs measure the difficulty again.
+- **Shader hitches** (found in M15). Effects free their materials when they end, so their shader programs are compiled again mid-play. Keep the programs alive (or prewarm them at load) and check that the level scene's single long frames go away.
 - **Checks.** Perf, README known issues, Design Doc, and a full start-to-finish smoke.
 
 - [ ] EMP rechecked; more checkpoints
 - [ ] THE IRON DOME rechecked
 - [ ] Autopilots use cover, first aid and aim
+- [ ] Effect shaders stay compiled (no mid-play hitches)
 - [ ] Perf, docs, full playthrough smoke

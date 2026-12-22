@@ -115,6 +115,9 @@ export class WorldView {
       case 'enemyHit':
         if (event.blocked) this.effects.sparks(event.pos);
         break;
+      case 'roundGrounded':
+        this.effects.puff(event.pos, 0.05, 0.18);
+        break;
       case 'santaDashed':
       case 'pickup':
         this.effects.glints(event.pos);

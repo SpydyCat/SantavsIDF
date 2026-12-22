@@ -6,6 +6,7 @@ import { type Vec2, add, distance, lerpVec, scale } from '../core/math';
 import { soundsFor } from '../audio/gameSounds';
 import { type ArenaDebugHook, installDebugHook } from '../debug';
 import type { Blast } from '../entities/Blast';
+import { ZONES } from '../entities/body';
 import { JAMMER } from '../entities/devices';
 import type { Enemy } from '../entities/Enemy';
 import { SHOT_HEIGHT, aimDirection } from '../game/aim';
@@ -15,6 +16,7 @@ import { Shake, juiceFor } from '../render/juice';
 import { type Projector, cameraProjector } from '../render/projection';
 import { WorldView } from '../render/views/WorldView';
 import { BarkBubbles } from '../ui/BarkBubbles';
+import { HitMarkers } from '../ui/HitMarkers';
 import { Hud } from '../ui/Hud';
 import { type ThreatSource, ThreatIndicators } from '../ui/ThreatIndicators';
 import type { Engine } from './Engine';
@@ -91,6 +93,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
   const hud = new Hud(uiRoot);
   const threats = new ThreatIndicators(uiRoot);
   const barks = new BarkBubbles(uiRoot);
+  const markers = new HitMarkers(uiRoot);
   const project = cameraProjector(rig.camera);
   const framing = hooks.camera;
   if (framing) rig.setMinimumView(framing.minView.width, framing.minView.depth);
@@ -108,6 +111,8 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
   let hitStop = 0;
   const held = { count: 0, seconds: 0 };
   let damageTaken = 0;
+  /** The undying testing cheat; it carries over to the new Game a respawn brings. */
+  let undying = false;
   const timings = { step: new TimingSeries(), draw: new TimingSeries(), frame: new TimingSeries() };
 
   const debug: ArenaDebugHook = {
@@ -119,6 +124,9 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     menu: () => engine.menus.state(),
     juice: () => ({ trauma: shake.trauma, hitStops: held.count, heldSeconds: held.seconds }),
     damageTaken: () => damageTaken,
+    undying: (on) => {
+      undying = on;
+    },
     perf: (fromStep = 0, fromFrame = 0) => ({
       step: timings.step.summary(fromStep),
       draw: timings.draw.summary(fromFrame),
@@ -150,6 +158,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
           return;
         }
         aim = aimDirection(frame.aim, source.game.santa.pos, rig);
+        source.game.santa.wounds.undying = undying;
         const started = performance.now();
         source.update(dt, controlsFrom(frame, aim), screen);
         timings.step.add(performance.now() - started);
@@ -172,6 +181,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
         empPulses.push(e.source);
         if (e.source === 'jammer' && !rig.isOnScreen(e.pos, JAMMER.screenHeight)) offscreenAttacks++;
       }
+      if (e.type === 'enemyHit' && e.zone) markers.add(e.zone, e.blocked, e.pos);
       if (e.type === 'bark') {
         const speaker = game.enemies.find((enemy) => enemy.id === e.enemyId);
         if (speaker) barks.say(e.enemyId, e.text, speaker.pos);
@@ -195,6 +205,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     hud.update(game);
     threats.update(threatSources(game.enemies, game.blasts, game.santa.pos), project);
     barks.update(frameDt, (id) => game.enemies.find((e) => e.id === id)?.pos ?? null, project);
+    markers.update(frameDt, project);
     hooks.onFrame?.({ dt: frameDt, events, pressedWhilePaused, project });
     const nudge = shake.update(frameDt, engine.save.data.settings.screenShake);
     const drawStarted = performance.now();
@@ -211,6 +222,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     hud.dispose();
     threats.dispose();
     barks.dispose();
+    markers.dispose();
     rig.resetMinimumView();
   };
 }
@@ -226,6 +238,7 @@ function controlsFrom(frame: InputFrame, aim: Vec2 | null): PlayerControls {
     hook: frame.pressed.has('hook'),
     special: frame.pressed.has('special'),
     interact: frame.pressed.has('interact'),
+    firstAid: frame.pressed.has('firstAid'),
   };
 }
 
@@ -233,7 +246,7 @@ function controlsFrom(frame: InputFrame, aim: Vec2 | null): PlayerControls {
 function arenaDebug(
   current: () => Game,
   camera: Engine['rig']['camera'],
-): Omit<ArenaDebugHook, 'offscreenAttacks' | 'threatArrows' | 'eventCounts' | 'empPulses' | 'menu' | 'juice' | 'damageTaken' | 'perf'> {
+): Omit<ArenaDebugHook, 'offscreenAttacks' | 'threatArrows' | 'eventCounts' | 'empPulses' | 'menu' | 'juice' | 'damageTaken' | 'undying' | 'perf'> {
   return {
     mode: 'arena',
     ready: false,
@@ -246,9 +259,13 @@ function arenaDebug(
         z: santa.pos.z,
         facing: santa.facing,
         dashing: santa.isDashing,
-        invulnerable: santa.isInvulnerable,
         dashCooldown: santa.dashCooldownFraction,
         hp: santa.health.current,
+        bleeding: santa.wounds.bleeding,
+        wounded: ZONES.filter((zone) => santa.wounds.hitsOn(zone) > 0),
+        dressings: santa.dressings,
+        applyingFirstAid: santa.applyingFirstAid,
+        cheatedDeaths: santa.wounds.cheatedDeaths,
         rounds: santa.rifle.rounds,
         reloading: santa.rifle.reloading,
         presentReady: santa.presents.ready,
@@ -288,7 +305,7 @@ function arenaDebug(
     fillSpirit: () => current().spirit.add(1000),
     heal: () => {
       const santa = current().santa;
-      if (santa.alive) santa.health.heal(santa.health.max);
+      if (santa.alive) santa.wounds.patchUp();
     },
   };
 }

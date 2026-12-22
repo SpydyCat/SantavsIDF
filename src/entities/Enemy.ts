@@ -3,9 +3,12 @@ import type { Rng } from '../core/random';
 import type { BarkKind } from '../content/barks';
 import type { GameEvent } from '../game/events';
 import { type Box, moveCircle } from '../world/collision';
+import type { Armor } from './armor';
 import type { BlastSpec } from './Blast';
+import { CENTER_MASS, type Strike, zoneAt } from './body';
 import { Health } from './Health';
 import { type Hit, type HitOutcome, NO_EFFECT } from './hits';
+import { WOUNDS, Wounds, woundPerson } from './Wounds';
 import type { Projectile } from './Projectile';
 import type { Santa } from './Santa';
 
@@ -88,16 +91,20 @@ export abstract class Enemy {
   speed = 0;
   /** Height of the body's middle; the on-screen test is made at this height. */
   screenHeight = 1;
+  /** A machine's hull spans these heights; rounds above or below it fly on. People use body zones instead. */
+  hullBottom = 0;
+  hullTop = 2.4;
+  /** People have blood and wounds (Design Doc §4.6); machines have plain health. */
+  readonly wounds: Wounds | null;
   private alertPending = false;
 
-  constructor(
-    spawn: Vec2,
-    readonly radius: number,
-    maxHealth: number,
-  ) {
+  /** `health` is the machine's health; people get blood instead. */
+  constructor(spawn: Vec2, readonly radius: number, health: number | 'person', armor: Armor = {}) {
     this.pos = { x: spawn.x, z: spawn.z };
     this.prevPos = { x: spawn.x, z: spawn.z };
-    this.health = new Health(maxHealth);
+    this.health = new Health(health === 'person' ? WOUNDS.maxBlood : health);
+    this.wounds = health === 'person' ? new Wounds(this.health) : null;
+    if (this.wounds) this.wounds.armor = { ...armor };
   }
 
   get alive(): boolean {
@@ -112,8 +119,25 @@ export abstract class Enemy {
     return this.scrambleTimer > 0;
   }
 
+  /** Where a round at `height`, passing `side` across the body (-1 left edge, 1 right), strikes; null if it flies on. */
+  strikeAt(height: number, side: number): Strike | null {
+    if (this.wounds) return zoneAt(height, side);
+    return height >= this.hullBottom && height <= this.hullTop ? 'hull' : null;
+  }
+
+  /** The height shooters aim at: center mass, or the middle of the hull. */
+  get aimHeight(): number {
+    return this.wounds ? CENTER_MASS : (this.hullBottom + this.hullTop) / 2;
+  }
+
   receiveHit(hit: Hit): HitOutcome {
     if (!this.alive) return NO_EFFECT;
+    if (this.wounds) {
+      const outcome = woundPerson(this.wounds, hit, this.pos, this.facing);
+      if (!outcome.blocked && outcome.dealt > 0) this.flashTimer = HIT_FLASH;
+      this.alert();
+      return outcome;
+    }
     const armored = hit.kind === 'bullet' && this.armor > 0;
     const dealt = this.health.damage(armored ? hit.damage * (1 - this.armor) : hit.damage);
     // Rounds off armor spark instead: under steady fire the flash would never go off.
@@ -148,6 +172,7 @@ export abstract class Enemy {
     this.stunTimer = Math.max(0, this.stunTimer - dt);
     this.flashTimer = Math.max(0, this.flashTimer - dt);
     this.scrambleTimer = Math.max(0, this.scrambleTimer - dt);
+    this.wounds?.update(dt);
     if (this.alive && !this.stunned) {
       if (this.alertPending) this.onAlerted(world);
       this.think(dt, world);
@@ -169,9 +194,10 @@ export abstract class Enemy {
     if (d <= HEARING_RANGE || (d <= sightRange && world.canSee(this.pos, santa.pos))) this.alert();
   }
 
-  /** Walks along `dir` (a unit vector), sliding along walls. */
+  /** Walks along `dir` (a unit vector), sliding along walls. Wounded legs slow it down. */
   protected walk(dir: Vec2, speed: number, dt: number, world: EnemyWorld): void {
-    this.pos = moveCircle(this.pos, scale(dir, speed * dt), this.radius, world.solids);
+    const limp = this.wounds?.speedFactor ?? 1;
+    this.pos = moveCircle(this.pos, scale(dir, speed * limp * dt), this.radius, world.solids);
   }
 
   /** Walks toward Santa: straight when he is in sight, otherwise along the level's path field. */

@@ -1,10 +1,11 @@
 // M7 smoke: a scripted run through the EMP level (src/content/levels/emp.ts) from the breach to detonation.
 // An autopilot walks the nav grid between goals, fights whatever is close, reads the memory scenes,
-// sabotages the relays, then plants, defends and detonates the EMP device. Santa's health is topped up
-// with the `heal` testing cheat so the run cannot fail on bad luck; everything else is played for real.
+// sabotages the relays, then plants, defends and detonates the EMP device. Santa's blood is topped up
+// with the `heal` testing cheat and lethal wounds are cancelled by the `undying` one, so the run cannot
+// fail on bad luck (it reports how many deaths were cancelled); everything else is played for real.
 
 import { autopilot, frameWaiter } from './pilot.mjs';
-import { cheatHeal, reportPlay, soundCounts } from './telemetry.mjs';
+import { cheatHeal, cheatUndying, reportPlay, soundCounts } from './telemetry.mjs';
 
 /** The route: three memories picked up on the way, three relays, then the plant site. */
 const ROUTE = [
@@ -48,6 +49,7 @@ export const levelRun = {
 
     // Counted from here, so the checks hold when the level is played as part of the whole slice.
     const soundsBefore = await soundCounts(page);
+    await cheatUndying(page);
     let cheatHealed = 0;
     let state = await snapshot();
     assert(state.level.step === 'relays', `the level should start on the relays, got ${state.level.step}`);
@@ -170,7 +172,7 @@ export const levelRespawn = {
     assert(Math.hypot(after.x, after.z - 55) < 1, `Santa should respawn at the breach checkpoint, got ${after.x}, ${after.z}`);
     assert(level.step === 'relays' && level.checkpoint === 'breach', `unexpected level state ${JSON.stringify(level)}`);
     assert(
-      guards.length === 3 && guards.every((g) => g.hp === 45),
+      guards.length === 3 && guards.every((g) => g.hp === 100),
       `the uncleared breach guards should be back at full health: ${JSON.stringify(guards)}`,
     );
     const lines = await page.evaluate(() => window.__game.announcements());
