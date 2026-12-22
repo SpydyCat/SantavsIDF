@@ -5,6 +5,7 @@
 // testing cheat so the run cannot fail on bad luck; everything else is played for real.
 
 import { autopilot, frameWaiter } from './pilot.mjs';
+import { cheatHeal, reportPlay, soundCounts } from './telemetry.mjs';
 
 const RUN_TIMEOUT = 300_000;
 /** Phase 1: how close to stand to a battery (its minimum range is 3.5). */
@@ -42,6 +43,9 @@ export const bossRun = {
     };
 
     assert((await page.evaluate(() => window.__game.mode)) === 'boss', 'the boss screen should be running');
+    // Counted from here, so the checks hold when the fight is played as part of the whole slice.
+    const soundsBefore = await soundCounts(page);
+    let cheatHealed = 0;
     let state = await snapshot();
     assert(state.boss.phase === 1 && state.boss.batteries.length === 3, `the fight should open on three batteries: ${JSON.stringify(state.boss)}`);
     await waitSteps(30);
@@ -58,7 +62,7 @@ export const bossRun = {
         await waitFrames(20);
         continue;
       }
-      if (state.santa.hp < 60) await page.evaluate(() => window.__game.heal());
+      if (state.santa.hp < 60) cheatHealed += await cheatHeal(page);
 
       if (state.boss.phase === 1) await batteries(pilot, state);
       else if (state.boss.phase === 2) await radar(pilot, state);
@@ -70,6 +74,7 @@ export const bossRun = {
       if (state.boss.truck && state.boss.truck.state === 'tracking') await shotOnce('boss-lock');
       if (state.boss.dome.state === 'active') await shotOnce('boss-dome');
       if (state.boss.dome.overload > 0.4) await shotOnce('boss-inside');
+      if (state.boss.dome.ringCharge > 0) await shotOnce('boss-ring-flare');
       if (state.boss.phase === 4) {
         await waitFrames(12);
         await shotOnce('boss-crack');
@@ -80,6 +85,7 @@ export const bossRun = {
 
     state = await snapshot();
     assert(state.boss.complete, `the fight did not finish: ${JSON.stringify(state.boss)}`);
+    assert(shots.has('boss-ring-flare'), 'the core should flare before its bullet rings');
     const counts = await page.evaluate(() => window.__game.eventCounts());
     assert((counts.levelComplete ?? 0) === 1, 'the fight should report completion');
     assert((counts.domeCracked ?? 0) === 1, 'the dome should have cracked once');
@@ -98,8 +104,10 @@ export const bossRun = {
     const unheard = heard.filter((id) => !(sounds[id] > 0));
     assert(unheard.length === 0, `sounds never played: ${unheard.join(', ')}`);
     // The ending card is the Rudolph motif: the music fades to silence and one bell rings.
-    assert(sounds.rudolphBell === 1, `the ending should ring the Rudolph bell once, got ${sounds.rudolphBell}`);
+    const bells = (sounds.rudolphBell ?? 0) - (soundsBefore.rudolphBell ?? 0);
+    assert(bells === 1, `the ending should ring the Rudolph bell once, got ${bells}`);
     await page.waitForFunction(() => window.__game.music().fade === 0, null, { timeout: 30_000, polling: 50 });
+    await reportPlay(page, 'THE IRON DOME', cheatHealed);
     await waitFrames(10);
     await shot('boss-complete');
 

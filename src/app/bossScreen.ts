@@ -84,6 +84,7 @@ export function startBoss(engine: Engine, fight: IronDomeDefinition, exits: Stag
           z: core.pos.z,
           state: core.state,
           overload: core.overload,
+          ringCharge: core.ringCharge,
           shellRadius: core.shell.radius,
           gapAngle: core.shell.gapAngle,
           gapHalfWidth: core.shell.gapHalfWidth,

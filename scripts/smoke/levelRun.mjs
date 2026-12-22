@@ -4,6 +4,7 @@
 // with the `heal` testing cheat so the run cannot fail on bad luck; everything else is played for real.
 
 import { autopilot, frameWaiter } from './pilot.mjs';
+import { cheatHeal, reportPlay, soundCounts } from './telemetry.mjs';
 
 /** The route: three memories picked up on the way, three relays, then the plant site. */
 const ROUTE = [
@@ -42,6 +43,9 @@ export const levelRun = {
     // The simulation (and its step counter) stands still while a memory scene is open; frames keep coming.
     const waitFrames = frameWaiter(page);
 
+    // Counted from here, so the checks hold when the level is played as part of the whole slice.
+    const soundsBefore = await soundCounts(page);
+    let cheatHealed = 0;
     let state = await snapshot();
     assert(state.level.step === 'relays', `the level should start on the relays, got ${state.level.step}`);
     assert((await page.evaluate(() => window.__game.mode)) === 'level', 'the level screen should be running');
@@ -74,7 +78,7 @@ export const levelRun = {
         await waitFrames(20);
         continue;
       }
-      if (state.santa.hp < 60) await page.evaluate(() => window.__game.heal());
+      if (state.santa.hp < 60) cheatHealed += await cheatHeal(page);
 
       while (leg < ROUTE.length && ROUTE[leg].until(state)) leg++;
       const goal = goalFor(state, leg);
@@ -110,9 +114,11 @@ export const levelRun = {
     const heard = ['throw', 'presentPop', 'enemyHit', 'enemyKilled', 'windup', 'rifle', 'emp', 'sabotage', 'paChime', 'empDetonated', 'levelComplete'];
     const unheard = heard.filter((id) => !(audio.counts[id] > 0));
     assert(unheard.length === 0, `sounds never played: ${unheard.join(', ')}`);
-    assert(audio.counts.rudolphBell === 3, `each memory should ring the Rudolph bell once, got ${audio.counts.rudolphBell}`);
+    const bells = (audio.counts.rudolphBell ?? 0) - (soundsBefore.rudolphBell ?? 0);
+    assert(bells === 3, `each memory should ring the Rudolph bell once, got ${bells}`);
     const juice = await page.evaluate(() => window.__game.juice());
     assert(juice.hitStops > 0 && juice.heldSeconds < 10, `hit-stop should land but stay short: ${JSON.stringify(juice)}`);
+    await reportPlay(page, 'EMP level', cheatHealed);
     await waitFrames(10);
     await shot('level-complete');
 

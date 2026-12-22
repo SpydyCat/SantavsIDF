@@ -236,8 +236,51 @@ The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Gam
 
 ## M11: Polish and ship the slice
 
-- [ ] Balance pass on health, damage, timings
-- [ ] Performance check (target 60 fps, measured)
-- [ ] Full start-to-finish smoke playthrough
-- [ ] README and Claude.md updated; known issues listed
+**How:**
+
+- **Balance, as rules.** The Design Doc sets no numbers, but its pillars set rules. `tests/balance.test.ts` checks them against the real tuning and the real simulation:
+  - No one-shots: no single hit takes more than 35% of Santa's health.
+  - Every attack is telegraphed for at least 0.5 s ("every hit the player takes is one they could have seen coming"). The Dome core's bullet ring fires without any warning today, so it gets a visible windup.
+  - A dash clears every telegraphed blast.
+  - Cookies heal more than any regular enemy's hit.
+  - Time-to-kill with presents, measured in the simulation, stays within bands for each enemy, and the riot shield clearly matters.
+  - An ignored Tech Soldier wears Santa down slowly; it does not kill him quickly.
+- **Balance, measured.** The level and boss autopilots print telemetry: play time, damage taken, healing needed, kills. The numbers go in the Built note. A scripted player is not a person, so the user's playtest has the final say.
+- **Performance, measured.** The play loop times every simulation step, every draw and the gap between frames, and counts draw calls. `npm run perf` plays the busiest fights in Chrome on the real GPU, because the smoke tests render in software. It is separate from `npm run check` because its results depend on the machine. Headless Chrome's frame pacing jitters even on an empty page, so a scene passes when under 1% of its frames miss a screen refresh and its CPU work leaves half of each frame free.
+- **Full playthrough.** A `campaign` smoke scenario: title, Start, every Act 0 card, the EMP level, Continue, THE IRON DOME, the end of the slice, back to the title. It reuses the level and boss autopilots.
+- **Docs.** README, CLAUDE.md, and a known-issues list.
+- **Deploy.** Only after asking the user.
+
+- [x] Balance pass on health, damage, timings
+- [x] Performance check (target 60 fps, measured)
+- [x] Full start-to-finish smoke playthrough
+- [x] README and Claude.md updated; known issues listed
 - [ ] (Ask first) GitHub Pages deploy
+
+**Built:**
+
+- **Balance rules.** `tests/balance.test.ts` has 7 tests, all passing:
+  - The biggest single hit is the Dome's purge, at 34. There are no one-shots.
+  - Every attack warns for 0.5 to 2.4 s. The Dome core's bullet ring had no warning at all, so a red ring now flares on the ground around the core for 0.6 s first. If the core leaves the screen during the flare, the flare starts again. The boss smoke run checks the flare happens and screenshots it. A first version tinted the core's glow instead; the screenshot showed it was hidden inside the dome model.
+  - A dash carries Santa 3.6 units, past the largest dodgeable blast (2.25 including his radius).
+  - Cookies heal 30, more than any regular enemy's hit (20 at most).
+  - Measured in the simulation:
+    - A Tech Soldier dies in 0.8 s of steady fire, and a drone in 0.4 s.
+    - A Shield Operator dies in 0.8 s from behind, or once the hook or an EMP strips its shield. From the front it never dies.
+    - Santa left alone with one enemy, not moving or firing, survives 35 s against a soldier, 19 s against a Shield Operator and 18 s against a drone.
+- **Balance telemetry.** The scripted player never dodges. Over six level runs and seven boss runs:
+
+  | | Play time | Damage taken | From the test cheat | Kills | Deaths |
+  | ----- | ----- | ----- | ----- | ----- | ----- |
+  | EMP level | 1.6 to 1.9 min | 21 to 49 (12 to 30 a minute) | 0 | 23 to 24 | 0 |
+  | THE IRON DOME | 0.7 to 0.8 min | 99 to 156 (126 to 198 a minute) | 83 to 148 | 6 | 0 |
+
+  The EMP level may be too easy; the boss is where dodging starts to matter. Nothing was retuned from a scripted player's numbers. This is the main question for a human playtest.
+- **Performance.** `npm run perf` on a Radeon RX 5700 XT at 1280×720, over the idle test yard, the EMP squad and the boss's phase 1:
+  - The final run missed no screen refresh in about 3,500 measured frames. An earlier run missed one, at a 32 ms draw spike in the squad fight.
+  - The simulation step is at most 0.5 ms and the CPU side of the draw at most 4 ms (95th percentile).
+  - At most 222 draw calls and 76,000 triangles a frame.
+  - Draw spikes of up to about 30 ms happen now and then, most likely shader compilation the first time an effect appears. They are listed as a known issue.
+- **Full playthrough.** The `campaign` smoke scenario plays title, Start, all 7 Act 0 cards (with one Rudolph bell), the EMP level, Continue, THE IRON DOME and the end of the slice, then returns to the title, which offers Continue. The level and boss runs count their sounds from their own start, so they pass both on their own and inside the campaign.
+- **Docs.** The README has `npm run perf`, a known-issues list and a new status. CLAUDE.md describes the tests.
+- **Deploy.** Not done. Waiting for the user's go-ahead.

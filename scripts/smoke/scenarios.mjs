@@ -3,6 +3,7 @@
 
 import { audio } from './audioRun.mjs';
 import { bossRespawn, bossRun } from './bossRun.mjs';
+import { campaign } from './campaignRun.mjs';
 import { levelRespawn, levelRun } from './levelRun.mjs';
 import { menusGamepad, menusKeyboard, menusMouse } from './menuRun.mjs';
 
@@ -370,6 +371,7 @@ export const scenarios = [
   menusMouse,
   menusGamepad,
   audio,
+  campaign,
 ];
 
 function nearest(enemies, santa) {

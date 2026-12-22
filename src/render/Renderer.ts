@@ -19,6 +19,14 @@ export class GameRenderer {
       defaultThickness: OUTLINE_THICKNESS,
       defaultColor: OUTLINE_COLOR,
     });
+    // The outline effect draws twice a frame; count both passes, not just the last.
+    this.webgl.info.autoReset = false;
+  }
+
+  /** Draw calls and triangles in the last frame drawn (both passes). */
+  get lastFrame(): { drawCalls: number; triangles: number } {
+    const { calls, triangles } = this.webgl.info.render;
+    return { drawCalls: calls, triangles };
   }
 
   /** Resizes the drawing buffer; the canvas element itself is sized by CSS. */
@@ -27,6 +35,7 @@ export class GameRenderer {
   }
 
   render(scene: Scene, camera: Camera): void {
+    this.webgl.info.reset();
     this.outline.render(scene, camera);
   }
 }

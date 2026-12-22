@@ -34,7 +34,7 @@
 
 \- TypeScript (strict) + Vite + Three.js. Cel shading via toon materials and an outline pass.  
 \- Simulation is 2D on the ground plane; Three.js only renders it. Game logic must stay testable without a browser.  
-\- Tests: Vitest for logic, \`npm run smoke\` (playwright-core + installed Chrome) for boot, input and screenshots.  
+\- Tests: Vitest for logic (balance rules included), \`npm run smoke\` (playwright-core + installed Chrome) for boot, input, screenshots and a full start-to-finish playthrough. \`npm run perf\` measures frame times on the real GPU.  
 \- Art: free CC0 / CC-BY packs only. CC-BY attributions go in Credits.txt. Missing art is logged in ART\_NEEDED.md.  
 \- Sound effects: synthesized with Web Audio, one recipe per sound in src/audio/sounds.ts, until recordings are found (logged in ART\_NEEDED.md). Screen shake is a screen-space shift smaller than the on-screen margin, so it never breaks the no off-screen hits rule.  
 \- Progress is tracked in MILESTONES.md. Each verified milestone is committed and pushed to main.

@@ -4,7 +4,7 @@ A 3/4 top-down action shooter and political satire. Santa's sleigh is shot down 
 
 See [Design_Doc.md](Design_Doc.md) for the full design and [MILESTONES.md](MILESTONES.md) for the build plan and progress.
 
-**Status:** vertical slice in progress. It plays from start to finish: title screen, Act 0, the **EMP** level, **THE IRON DOME** boss, then the end-of-slice screen. It has synthesized sound effects, screen shake and hit-stop. Polish and a balance pass come next (see MILESTONES.md).
+**Status:** the vertical slice is complete. It plays from start to finish: title screen, Act 0, the **EMP** level, **THE IRON DOME** boss, then the end-of-slice screen, with synthesized sound effects, screen shake and hit-stop. It holds 60 fps on a desktop GPU. Next is a human playtest of the balance (see Known issues and MILESTONES.md).
 
 ## Tech
 
@@ -28,10 +28,11 @@ npm run preview    # serve the production build
 ```sh
 npm run typecheck  # strict TypeScript, no emit
 npm test           # unit tests
-npm run smoke      # builds, boots the game in headless Chrome, fails on console errors, saves screenshots to smoke-output/
+npm run smoke      # builds, plays the game in headless Chrome (including the whole slice, start to finish), fails on console errors, saves screenshots to smoke-output/
+npm run perf       # builds, plays the two busiest fights on the real GPU and reports frame times
 ```
 
-`npm run smoke -- encounter boss` runs only the smoke scenarios named.
+`npm run smoke -- encounter boss` runs only the smoke scenarios named. `npm run check` runs the typecheck, the unit tests and the smoke tests. `npm run perf` is separate because its results depend on the machine.
 
 ## Playing
 
@@ -66,9 +67,18 @@ src/content/   Level and boss data, the Act 0 story, enemy barks
 src/game/      The simulation that ties it all together, and the mission runners (the level's objectives and checkpoints, the boss's phases)
 src/sandbox/   Test screens (test yard, model gallery)
 src/ui/        HUD, threat arrows, bark bubbles, menus
-scripts/       Smoke-test tooling
+scripts/       Smoke-test and performance tooling
 tests/         Unit tests
 ```
+
+## Known issues
+
+- **Sound and gamepads.** A gamepad button does not count as the first press that browsers wait for, so a gamepad-only player hears nothing until a key press or click.
+- **Rare hitches.** The draw can spike to about 30 ms the first time some effects appear (most likely shader compilation), which can cost a single frame.
+- **Performance coverage.** Frame times are measured on one desktop GPU (a Radeon RX 5700 XT). Laptops and integrated graphics are untested.
+- **Placeholder content.** Every sound effect is synthesized, there is no title logo, and the Act 0 cards are text only. ART_NEEDED.md lists what to look for.
+- **The Act 0 bell.** It rings a moment after the card where Rudolph dies appears. Skipping ahead quickly lets it ring over the next card.
+- **Balance.** The numbers follow written rules (`tests/balance.test.ts`) and a scripted player's runs. No person has playtested them yet.
 
 ## Credits and licenses
 

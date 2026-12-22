@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { Action, InputFrame } from '../core/Input';
 import { FixedStepClock, runAnimationLoop } from '../core/Loop';
+import { TimingSeries } from '../core/TimingSeries';
 import { type Vec2, add, distance, lerpVec, scale } from '../core/math';
 import { soundsFor } from '../audio/gameSounds';
 import { type ArenaDebugHook, installDebugHook } from '../debug';
@@ -22,6 +23,8 @@ import type { Engine } from './Engine';
 const AIM_LEAD = 1.8;
 /** Alerted enemies farther than this from Santa get no off-screen arrow. */
 const THREAT_RANGE = 24;
+/** A frame this long (half again a 60 fps frame) missed at least one screen refresh. */
+const MISSED_FRAME_MS = 25;
 /** Sounds at the screen edge pan this far toward that side. */
 const PAN_WIDTH = 0.7;
 
@@ -104,6 +107,8 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
   /** Seconds the simulation still holds still after a heavy hit. */
   let hitStop = 0;
   const held = { count: 0, seconds: 0 };
+  let damageTaken = 0;
+  const timings = { step: new TimingSeries(), draw: new TimingSeries(), frame: new TimingSeries() };
 
   const debug: ArenaDebugHook = {
     ...arenaDebug(() => source.game, rig.camera),
@@ -113,6 +118,14 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     empPulses: () => [...empPulses],
     menu: () => engine.menus.state(),
     juice: () => ({ trauma: shake.trauma, hitStops: held.count, heldSeconds: held.seconds }),
+    damageTaken: () => damageTaken,
+    perf: (fromStep = 0, fromFrame = 0) => ({
+      step: timings.step.summary(fromStep),
+      draw: timings.draw.summary(fromFrame),
+      frame: timings.frame.summary(fromFrame),
+      missedFrames: timings.frame.countAbove(MISSED_FRAME_MS, fromFrame),
+      ...renderer.lastFrame,
+    }),
     ...hooks.debug,
   };
   installDebugHook(debug);
@@ -137,7 +150,9 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
           return;
         }
         aim = aimDirection(frame.aim, source.game.santa.pos, rig);
+        const started = performance.now();
         source.update(dt, controlsFrom(frame, aim), screen);
+        timings.step.add(performance.now() - started);
         debug.steps++;
       });
     }
@@ -151,6 +166,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     const events = source.drainEvents();
     for (const e of events) {
       eventCounts[e.type] = (eventCounts[e.type] ?? 0) + 1;
+      if (e.type === 'santaHit') damageTaken += e.damage;
       if (e.type === 'enemyAttack' && !rig.isOnScreen(e.pos, e.height)) offscreenAttacks++;
       if (e.type === 'empPulse') {
         empPulses.push(e.source);
@@ -181,7 +197,10 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     barks.update(frameDt, (id) => game.enemies.find((e) => e.id === id)?.pos ?? null, project);
     hooks.onFrame?.({ dt: frameDt, events, pressedWhilePaused, project });
     const nudge = shake.update(frameDt, engine.save.data.settings.screenShake);
+    const drawStarted = performance.now();
     rig.drawShaken(nudge, () => renderer.render(stage.scene, rig.camera));
+    timings.draw.add(performance.now() - drawStarted);
+    if (debug.frames > 0) timings.frame.add(elapsed * 1000);
     debug.frames++;
     debug.ready = true;
   });
@@ -212,7 +231,7 @@ function controlsFrom(frame: InputFrame, aim: Vec2 | null): PlayerControls {
 function arenaDebug(
   current: () => Game,
   camera: Engine['rig']['camera'],
-): Omit<ArenaDebugHook, 'offscreenAttacks' | 'threatArrows' | 'eventCounts' | 'empPulses' | 'menu' | 'juice'> {
+): Omit<ArenaDebugHook, 'offscreenAttacks' | 'threatArrows' | 'eventCounts' | 'empPulses' | 'menu' | 'juice' | 'damageTaken' | 'perf'> {
   return {
     mode: 'arena',
     ready: false,

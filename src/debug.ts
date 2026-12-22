@@ -1,3 +1,4 @@
+import type { TimingSummary } from './core/TimingSeries';
 import type { MenuState } from './ui/MenuStack';
 
 /**
@@ -84,6 +85,13 @@ export interface ArenaDebugHook extends BaseDebugHook {
   eventCounts(): Record<string, number>;
   /** Camera trauma right now (0 to 1), the hit-stops so far and the seconds the simulation was held for them. */
   juice(): { trauma: number; hitStops: number; heldSeconds: number };
+  /** Total damage Santa has taken since this screen started. */
+  damageTaken(): number;
+  /**
+   * Milliseconds per simulation step, per draw (CPU side) and between frames,
+   * from the given step and frame on, plus the last frame's draw calls.
+   */
+  perf(fromStep?: number, fromFrame?: number): PerfReport;
   /** Pixel position of a world point at shot height, for aiming the mouse in tests. */
   toScreen(x: number, z: number): { x: number; y: number };
   fillSpirit(): void;
@@ -134,6 +142,8 @@ export interface BossDebugHook extends ArenaDebugHook {
       z: number;
       state: string;
       overload: number;
+      /** 0 → 1 while the core flares before a bullet ring. */
+      ringCharge: number;
       shellRadius: number;
       /** Heading (atan2(x, z)) from the core to the middle of the gap. */
       gapAngle: number;
@@ -145,6 +155,16 @@ export interface BossDebugHook extends ArenaDebugHook {
   pathDirection(x: number, z: number): { x: number; z: number } | null;
   announcements(): string[];
   music(): { track: string; playing: boolean; fade: number };
+}
+
+export interface PerfReport {
+  step: TimingSummary;
+  draw: TimingSummary;
+  frame: TimingSummary;
+  /** Frames that came at least half a 60 fps frame late: a screen refresh was missed. */
+  missedFrames: number;
+  drawCalls: number;
+  triangles: number;
 }
 
 /** The sound effects, on every screen (window.__audio). */

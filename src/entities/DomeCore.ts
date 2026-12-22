@@ -19,6 +19,8 @@ export const DOME = {
   drainRate: 0.03,
   /** Seconds on screen between bullet rings. */
   ringInterval: 2.6,
+  /** The core flares this long before each ring, the last part of the interval. */
+  ringWindup: 0.6,
   ringBullets: 14,
   bulletSpeed: 6.5,
   bulletDamage: 8,
@@ -49,6 +51,7 @@ export class DomeCore extends Enemy {
   private sinceExplosion = Infinity;
   private ringTimer = 0;
   private ringsFired = 0;
+  private ringCharging = false;
   private purgeTimer = 0;
 
   constructor(pos: Vec2) {
@@ -68,7 +71,13 @@ export class DomeCore extends Enemy {
     this.overload = 0;
     this.sinceExplosion = Infinity;
     this.ringTimer = DOME.ringInterval / 2;
+    this.ringCharging = false;
     this.purgeTimer = DOME.purgeFirst;
+  }
+
+  /** 0 → 1 while the core flares before a bullet ring; 0 otherwise. */
+  get ringCharge(): number {
+    return this.ringCharging ? Math.min(1, 1 - this.ringTimer / DOME.ringWindup) : 0;
   }
 
   /** True if `p` lies inside the shell. */
@@ -107,15 +116,30 @@ export class DomeCore extends Enemy {
   }
 
   protected think(dt: number, world: EnemyWorld): void {
-    if (this.state !== 'active' || this.scrambled || !world.santa.alive || !this.onScreen(world)) return;
+    if (this.state !== 'active' || this.scrambled || !world.santa.alive || !this.onScreen(world)) {
+      this.cancelRingWindup();
+      return;
+    }
     this.ringTimer -= dt;
+    if (!this.ringCharging && this.ringTimer <= DOME.ringWindup) {
+      this.ringCharging = true;
+      this.announce(world, 'windup');
+    }
     if (this.ringTimer <= 0) this.fireRing(world);
     this.purgeTimer -= dt;
     if (this.purgeTimer <= 0) this.purge(world);
   }
 
+  /** A flare the player may not have seen does not count: it starts again once the core is back in view. */
+  private cancelRingWindup(): void {
+    if (!this.ringCharging) return;
+    this.ringCharging = false;
+    this.ringTimer = DOME.ringWindup;
+  }
+
   private fireRing(world: EnemyWorld): void {
     this.ringTimer = DOME.ringInterval;
+    this.ringCharging = false;
     const step = (Math.PI * 2) / DOME.ringBullets;
     // Every other ring is turned half a step, so standing still in a gap does not work twice.
     const offset = (this.ringsFired++ % 2) * (step / 2);

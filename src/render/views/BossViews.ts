@@ -162,6 +162,8 @@ const CRACK_FALL = 2.2;
 const CALM = new Color(0x4cc9ff);
 const HOT = new Color(0xff9f1c);
 const WHITE_HOT = new Color(0xffffff);
+/** Red, as every enemy warning in the game. */
+const RING_WARNING = 0xff3b30;
 
 interface Shard {
   mesh: Mesh;
@@ -176,6 +178,8 @@ interface Shard {
  */
 export class DomeCoreView extends EnemyViewBase {
   private readonly glow: Mesh<SphereGeometry, MeshBasicMaterial>;
+  /** On the ground where the bullet ring will spawn: it flares before each ring. */
+  private readonly ringWarning = groundRing(DOME.coreRadius + 0.45, 0.4, RING_WARNING, 0);
   private readonly shell = new Group();
   private readonly shellMaterial = new MeshBasicMaterial({
     color: 0x4cc9ff,
@@ -196,7 +200,7 @@ export class DomeCoreView extends EnemyViewBase {
     this.glow.userData.outlineParameters = { visible: false };
     this.body.add(this.glow);
     this.buildShell();
-    this.root.add(this.shell, this.shardGroup);
+    this.root.add(this.shell, this.shardGroup, this.ringWarning);
   }
 
   protected animate(enemy: Enemy, _dt: number, time: number): void {
@@ -209,12 +213,21 @@ export class DomeCoreView extends EnemyViewBase {
     if (heat < 0.6) this.glow.material.color.lerpColors(CALM, HOT, heat / 0.6);
     else this.glow.material.color.lerpColors(HOT, WHITE_HOT, (heat - 0.6) / 0.4);
     this.glow.scale.setScalar(0.8 + 0.5 * heat + 0.06 * Math.sin(time * (4 + 14 * heat)));
+    // Before a bullet ring, a red ring flares around the core's base, pulsing faster as it is about to fire.
+    const charge = enemy.ringCharge;
+    this.ringWarning.visible = charge > 0;
+    if (charge > 0) {
+      const pulse = 0.5 + 0.5 * Math.sin(time * (12 + 30 * charge));
+      this.ringWarning.material.opacity = 0.45 + 0.4 * charge + 0.15 * pulse;
+      this.ringWarning.scale.setScalar(1 + 0.2 * charge);
+    }
     // The shell flickers harder as it nears overload.
     const flicker = Math.sin(time * 30) > 1 - 0.9 * heat ? 0.12 : 0;
     this.shellMaterial.opacity = 0.16 + flicker;
   }
 
   protected override die(t: number, dt: number): boolean {
+    this.ringWarning.visible = false;
     if (t < CRACK_FLASH) {
       this.shell.visible = true;
       this.shellMaterial.color.setHex(0xffffff);
@@ -246,6 +259,8 @@ export class DomeCoreView extends EnemyViewBase {
     for (const shard of this.shards) shard.mesh.geometry.dispose();
     this.glow.geometry.dispose();
     this.glow.material.dispose();
+    this.ringWarning.geometry.dispose();
+    this.ringWarning.material.dispose();
   }
 
   /**

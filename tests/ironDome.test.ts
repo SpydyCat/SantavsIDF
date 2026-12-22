@@ -276,13 +276,38 @@ describe('dome core', () => {
     expect(distance(game.santa.pos, { x: 0, z: 0 })).toBeGreaterThanOrEqual(DOME.shellRadius + game.santa.radius - 1e-6);
   });
 
-  it('fires bullet rings only on screen', () => {
-    const { game } = activeDome({ x: 0, z: 4 });
+  const enemyBullets = (game: Game) => game.projectiles.filter((p) => p.team === 'enemy').length;
+  const attacks = (events: GameEvent[]) => events.filter((e): e is Extract<GameEvent, { type: 'enemyAttack' }> => e.type === 'enemyAttack');
+
+  it('fires bullet rings only on screen, each after a visible flare', () => {
+    const { game, core } = activeDome({ x: 0, z: 4 });
     expect(count(step(game, 240, offScreen), 'enemyAttack')).toBe(0);
-    let fired = 0;
-    for (let i = 0; i < Math.ceil(DOME.ringInterval / DT) && fired === 0; i++) fired = count(step(game, 1), 'enemyAttack');
-    expect(fired).toBe(1);
-    expect(game.projectiles.filter((p) => p.team === 'enemy')).toHaveLength(DOME.ringBullets);
+    let first: ReturnType<typeof attacks> = [];
+    for (let i = 0; i < Math.ceil(DOME.ringInterval / DT) && first.length === 0; i++) first = attacks(step(game, 1));
+    expect(first.map((e) => e.phase)).toEqual(['windup']);
+    expect(enemyBullets(game)).toBe(0);
+    expect(core.ringCharge).toBeGreaterThan(0);
+
+    const flare = step(game, Math.ceil(DOME.ringWindup / DT));
+    expect(attacks(flare).map((e) => e.phase)).toEqual(['strike']);
+    expect(enemyBullets(game)).toBe(DOME.ringBullets);
+    expect(core.ringCharge).toBe(0);
+  });
+
+  it('starts the flare again if the core leaves the screen during it', () => {
+    const { game, core } = activeDome({ x: 0, z: 4 });
+    let windup: ReturnType<typeof attacks> = [];
+    for (let i = 0; i < Math.ceil(DOME.ringInterval / DT) && windup.length === 0; i++) windup = attacks(step(game, 1));
+    step(game, 10);
+    expect(core.ringCharge).toBeGreaterThan(0);
+    step(game, 60, offScreen);
+    expect(core.ringCharge).toBe(0);
+    expect(enemyBullets(game)).toBe(0);
+    // Back in view: a whole new flare before the ring.
+    const back = attacks(step(game, Math.ceil(DOME.ringWindup / DT) - 2));
+    expect(back.map((e) => e.phase)).toEqual(['windup']);
+    expect(enemyBullets(game)).toBe(0);
+    expect(attacks(step(game, 4)).map((e) => e.phase)).toEqual(['strike']);
   });
 });
 
