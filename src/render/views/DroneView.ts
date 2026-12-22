@@ -4,6 +4,7 @@ import { dot, fromAngle } from '../../core/math';
 import { DRONE, Drone } from '../../entities/Drone';
 import type { Enemy } from '../../entities/Enemy';
 import { EnemyViewBase } from './EnemyViews';
+import { noOutline } from '../toon';
 
 /** Node names of the four rotors in NateGazzard's "Drone". */
 const ROTORS = ['Rotor_FL', 'Rotor_FR', 'Rotor_BL', 'Rotor_BR'];
@@ -34,7 +35,7 @@ export class DroneView extends EnemyViewBase {
     }
     const beacon = new Mesh(beaconGeometry, this.beaconMaterial);
     beacon.position.set(0, -0.02, 0);
-    beacon.userData.outlineParameters = { visible: false };
+    noOutline(beacon);
     this.hover.add(beacon);
   }
 

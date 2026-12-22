@@ -309,3 +309,94 @@ Playtest feedback (2026-12-21): Santa "feels like a mobile game"; his head is fa
 - **Animation.** The walk and run clips were measured in Node by playing them on the fitted model and tracking a planted foot: 1.4 and 3.2 units a second. At Santa's top speed of 6.5 the run plays at about 2x, about five steps a second. The walk-to-run switch moved from 4.2 to 2.1, the geometric mean of the two clip speeds, so the walk never plays at 3x.
 - **An old bug.** The previous model's hand bone (`Hand.R`) never matched, because three.js strips `.` from glTF names, so the held present sat at Santa's feet. Bones and clips are now looked up strictly: a missing one throws, and the smoke tests fail on it.
 - **Checks.** `npm run check`: 248 tests and all 16 smoke scenarios pass. Screenshots inspected: gallery front and side, the test yard, the encounter, the level start and THE IRON DOME, plus close-ups idle, walking and going down. `npm run perf`: no missed refreshes in any scene; at most 234 draw calls and 85,000 triangles a frame (M11: 222 and 76,000).
+
+## M13: Santa's rifle (playtest feedback)
+
+Playtest feedback (2026-12-21): "give santa a rifle to fight the IDF, bad adults get lead, not presents." Decisions from the follow-up questions:
+- The rifle is Santa's main weapon.
+- Presents become a thrown explosive on a cooldown.
+- The rifle has a 30-round magazine and a 1.5 s reload.
+
+**How:**
+
+- **Rifle.** `src/entities/Rifle.ts`: full-auto fire rate, magazine and reload. It reloads by itself when the magazine runs dry, and early on R / gamepad B. Rounds are fast projectiles on Santa's team, so the existing hit, wall and shield rules apply: Shield Operators still block them from the front.
+- **Presents.** One thrown present every 1.8 s, on G / gamepad LT (LT was a second hook button; the hook keeps RB and the right mouse button; gamepad X stays Interact). A present hits harder and blasts wider than before. Interceptors still chase them.
+- **Armor.** Launcher batteries and the radar truck take a fifth of rifle damage, and the rounds spark off. Presents are the answer to armor; the rifle is for soldiers and drones. This keeps the Iron Dome's interceptors meaningful.
+- **THE IRON DOME, phase 3.** The overload still comes only from presents exploding inside the shell (Design Doc), retuned for a cooldown weapon: each blast adds more, and the overload holds longer before it drains.
+- **EMP.** A scrambled rifle sprays and jams; scrambled presents still fizzle.
+- **Look and sound.**
+  - An M4-style carbine in Santa's hands: Quaternius' "Assault Rifle" (CC0). It is placed from the King's own aiming pose and animated with his gun clips.
+  - Tracers that look different from enemy bullets, and a muzzle flash.
+  - Synthesized shot, reload and jam sounds.
+- **HUD and controls.** A "LEAD" ammo counter with a reload bar, a Present pip next to Dash and Hook, and the controls screen.
+- **Story.** Act 0 says where the rifle came from. The Dome and the soldiers notice it.
+- **Tests.**
+  - Unit tests for the rifle and the present cooldown.
+  - Balance rules for the rifle: time-to-kill bands, a direct present hit kills a Tech Soldier, armor.
+  - Smoke: the combat scenario shoots, reloads and throws a present. The autopilots throw presents at the boss's armor and into the Dome.
+- **Docs.** Design Doc §4.2, README, Credits, ART_NEEDED.
+
+- [x] Rifle: full-auto, 30-round magazine, 1.5 s reload (by itself when empty, or on R / B)
+- [x] Presents: a thrown explosive on a cooldown (G / LT)
+- [x] Boss: armored batteries and truck; Dome overload retuned for presents
+- [x] Rifle model in Santa's hands, gun animations, tracers, muzzle flash, sounds
+- [x] HUD ammo and reload, Present pip, controls screen and bindings
+- [x] Story and barks updated
+- [x] Unit tests and balance rules; smoke runs updated
+
+**Built:**
+
+- **Rifle** (`src/entities/Rifle.ts`): 10 rounds a second, 8 damage a round, 38 units/s, 30 rounds, 1.5 s reload. Rounds are ordinary projectiles on Santa's team, so walls, the Dome's shell and riot shields stop them as before.
+- **Presents** (`src/entities/PresentSack.ts`, which replaces `PresentLauncher.ts`): one every 1.8 s, 12 damage on impact plus a 40-damage blast 2.2 units wide. A direct hit kills a Tech Soldier.
+- **Bindings.** Presents are on G and LT, reload on R and B. LT used to be a second hook button; the hook keeps RB and the right mouse button, and X stays Interact.
+- **Balance**, measured by the balance rules with the rifle alone:
+
+  | Target | Time to kill |
+  | ----- | ----- |
+  | Tech Soldier | 0.67 s |
+  | Drone | 0.32 s |
+  | Shield Operator, from behind | 0.78 s |
+  | Shield Operator, shield broken | 0.77 s |
+  | Shield Operator, from the front | never |
+
+  To make the from-behind kill land before the operator turns round, rifle damage went from 6 to 8 and the Shield Operator's health from 70 to 64.
+- **Armor.** Launcher batteries and the radar truck take a fifth of rifle damage, and the rounds spark and ping off them without the white hit flash (under steady fire it never went off and hid the model). A battery at point blank takes 18.2 s with the rifle alone, 5.5 s with presents alone and 4.6 s with both. The truck's health went from 600 to 480. The first round that bounces off armor gets a new Dome line hinting at presents ("armorHint").
+- **The Dome.** Each present blast inside the shell adds 0.13 overload, so eight crack it, and the overload holds 3 s before it drains.
+- **EMP.** A scrambled rifle sprays and 30% of its rounds jam. Scrambled presents still fizzle.
+- **Look.**
+  - Quaternius' "Assault Rifle" (CC0), fitted to the King's right wrist from his pointing pose.
+  - Santa's idle is now that pointing pose, so his aim reads even standing still. He shoots with Idle_Gun_Shoot and moves with Run_Shoot, kept in step with his speed.
+  - Yellow tracers for Santa's rounds, and a muzzle flash.
+  - Rifle fire gets no shake. A present blast gets a small kick and no hit-stop.
+- **Outline fix.** The "no outline" flag was set on meshes, but three.js's OutlineEffect reads it from materials, so every glow, beacon and dome ring was outlined. `noOutline()` in `src/render/toon.ts` now sets it on the materials, at all ten call sites.
+- **Sound.** Synthesized rifle shot, magazine out, magazine in and jam (logged in ART_NEEDED.md).
+- **HUD.**
+  - A LEAD row shows the rounds left, then a striped bar filling up while reloading.
+  - A Present pip sits next to Dash and Hook.
+  - The scrambled warning names both weapons.
+  - The Controls screen has a row each for the rifle, reload and presents.
+- **Story.**
+  - Act 0: the rifle was dropped at the wreck by the patrol that came to photograph it. "It arrived here as military aid. Santa decides to give it back, one round at a time."
+  - The Dome's opening line now lists the rifle, and the armor hint is new.
+  - Two new soldier barks.
+- **Tests.** Unit tests cover the rifle, presents, armor and the armor hint. Smoke:
+  - The combat run kills a dummy with the rifle, reloads by hand and throws one present.
+  - The EMP run holds the trigger until a scrambled round jams.
+  - The level autopilot throws presents at enemies 2.5 to 10 units away.
+  - The boss autopilot throws them at the batteries (the first one on the way in is intercepted), the truck and the core.
+- **Not done.** A thrown present has no gesture: the King's throw-like clips are full-body and would freeze his legs mid-run. Presents leave from the rifle. A one-handed throw clip is logged in ART_NEEDED.md.
+
+## M14: Denser levels (playtest feedback)
+
+Playtest feedback (2026-12-21): "make the levels more dense." Decision: more cover and more enemies, as Design Doc §4.4 asks for (tight streets, cover, rooftops and interiors; no long empty runs).
+
+**How (outline; detailed when M13 is done, since the rifle changes how fights play):**
+
+- Rework the EMP level's layout: tighter routes, more walls, buildings and crates, interior rooms, and shorter empty stretches.
+- More and bigger squads per encounter, tuned against the rifle.
+- More cover in THE IRON DOME's arena.
+- Every fight stays on screen, and the autopilots and smoke runs keep passing.
+
+- [ ] Denser EMP layout
+- [ ] More and bigger encounters
+- [ ] More cover in the boss arena

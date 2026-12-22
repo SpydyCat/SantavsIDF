@@ -93,7 +93,7 @@ export class Effects {
     });
   }
 
-  /** A scrambled present that never made it out: a sad grey puff at the launcher. */
+  /** A scrambled shot that never made it out (a fizzled present, a jammed round): a sad grey puff. */
   fizzle(pos: Vec2): void {
     const material = toonMaterial(0x9a9a9a, { transparent: true });
     const mesh = new Mesh(blastGeometry, material);

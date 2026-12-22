@@ -58,9 +58,10 @@ export const IRON_DOME: IronDomeDefinition = {
   lines: {
     start: [
       'IRON DOME online. Airspace status: closed. Authorized aircraft: ours.',
-      'Hostile detected: one man, red suit, sack of unknown contents. Contents assumed to be weapons.',
+      'Hostile detected: one man, red suit, one of our rifles, a sack. Contents assumed to be weapons. Correctly, for once.',
     ],
     firstIntercept: ['Present intercepted. Cost: fifty thousand dollars. Contents: one sock. Budget impact: none. It never is.'],
+    armorHint: ['Our hardware is armored against small arms. Explosive presents were not in the threat model. This is classified.'],
     interceptHint: ['Reminder: batteries cannot intercept anything fired at point-blank range. This information is classified.'],
     batteryLost: ['Battery lost. Emergency funding requested. Emergency funding approved before the request was finished.'],
     radar: ['Mobile radar deployed. If it moves, it is a threat. If it does not move, it is hiding.'],

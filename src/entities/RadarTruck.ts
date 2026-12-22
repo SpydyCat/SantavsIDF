@@ -4,7 +4,9 @@ import { InterceptorDrone } from './InterceptorDrone';
 
 export const RADAR_TRUCK = {
   radius: 1.5,
-  health: 600,
+  health: 480,
+  /** Rifle rounds spark off the truck: presents are the answer to armor. */
+  armor: 0.8,
   speed: 3,
   /** How quickly the truck swings round toward its next waypoint. */
   turnRate: 2.2,
@@ -58,6 +60,7 @@ export class RadarTruck extends Enemy {
     super(start, RADAR_TRUCK.radius, RADAR_TRUCK.health);
     this.immovable = true;
     this.resistsHookStun = true;
+    this.armor = RADAR_TRUCK.armor;
     this.alerted = true;
     this.dropChance = 0;
     this.screenHeight = RADAR_TRUCK.screenHeight;

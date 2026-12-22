@@ -1,7 +1,7 @@
 import type { Vec2 } from './math';
 
 /** Discrete things the player can do. Each is reported once per press in {@link InputFrame.pressed}. */
-export type Action = 'fire' | 'hook' | 'dash' | 'special' | 'interact' | 'pause';
+export type Action = 'fire' | 'present' | 'reload' | 'hook' | 'dash' | 'special' | 'interact' | 'pause';
 
 /** Menu navigation. Reported apart from game actions, by {@link Input.sampleMenu}. */
 export type MenuAction = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back';
@@ -16,7 +16,7 @@ export interface InputFrame {
   /** Movement intent, length 0–1. +x is screen right, +z is screen down. */
   move: Vec2;
   aim: Aim | null;
-  /** Fire is held (the present launcher is automatic). */
+  /** Fire is held (the rifle is automatic). */
   firing: boolean;
   /** Actions pressed since the previous frame was sampled. */
   pressed: ReadonlySet<Action>;
@@ -55,6 +55,8 @@ const KEY_ACTIONS: Record<string, Action> = {
   ShiftLeft: 'dash',
   KeyQ: 'special',
   KeyE: 'interact',
+  KeyG: 'present',
+  KeyR: 'reload',
   Escape: 'pause',
   KeyP: 'pause',
 };
@@ -81,11 +83,12 @@ const MOUSE_ACTIONS: Record<number, Action> = { 0: 'fire', 2: 'hook' };
 /** Standard-mapping gamepad button indices. */
 const PAD_ACTIONS: Record<number, Action> = {
   0: 'dash', // A
+  1: 'reload', // B
   2: 'interact', // X
   3: 'special', // Y
   4: 'dash', // LB
   5: 'hook', // RB
-  6: 'hook', // LT
+  6: 'present', // LT
   7: 'fire', // RT
   9: 'pause', // Start
 };

@@ -82,6 +82,8 @@ export abstract class Enemy {
   alerted = false;
   /** Boss machinery: the candy-cane hook still hurts it but cannot stun it. */
   resistsHookStun = false;
+  /** Share of rifle damage that armor stops (0 to 1). Armored hits spark: they count as blocked. */
+  armor = 0;
   /** Distance moved per second during the last update, for walk animations. */
   speed = 0;
   /** Height of the body's middle; the on-screen test is made at this height. */
@@ -112,10 +114,12 @@ export abstract class Enemy {
 
   receiveHit(hit: Hit): HitOutcome {
     if (!this.alive) return NO_EFFECT;
-    const dealt = this.health.damage(hit.damage);
-    this.flashTimer = HIT_FLASH;
+    const armored = hit.kind === 'bullet' && this.armor > 0;
+    const dealt = this.health.damage(armored ? hit.damage * (1 - this.armor) : hit.damage);
+    // Rounds off armor spark instead: under steady fire the flash would never go off.
+    if (!armored) this.flashTimer = HIT_FLASH;
     this.alert();
-    return { dealt, blocked: false };
+    return { dealt, blocked: armored };
   }
 
   /** Starts hunting Santa. The enemy barks and shouts to its allies on its next update. */

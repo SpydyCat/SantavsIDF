@@ -189,6 +189,19 @@ describe('Input', () => {
     expect(input.sample().pressed.has('dash')).toBe(true);
   });
 
+  it('throws a present on G or the left trigger, and reloads on R or B', () => {
+    const { input, keys } = setup();
+    keys.dispatchEvent(fakeEvent('keydown', { code: 'KeyG', repeat: false }));
+    keys.dispatchEvent(fakeEvent('keydown', { code: 'KeyR', repeat: false }));
+    const pressed = input.sample().pressed;
+    expect(pressed.has('present') && pressed.has('reload')).toBe(true);
+
+    const pads: (Gamepad | null)[] = [pad([0, 0, 0, 0], [6, 1])];
+    const padPressed = setup(pads).input.sample().pressed;
+    expect(padPressed.has('present') && padPressed.has('reload')).toBe(true);
+    expect(padPressed.has('hook')).toBe(false);
+  });
+
   it('holds fire on the right trigger', () => {
     const pads: (Gamepad | null)[] = [pad([0, 0, 0, 0], [7])];
     const { input } = setup(pads);

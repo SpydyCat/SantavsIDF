@@ -39,7 +39,11 @@ export interface ArenaDebugHook extends BaseDebugHook {
     /** 0 when a dash is ready; above 0 for the cooldown after a dash. */
     dashCooldown: number;
     hp: number;
-    /** Hit by an EMP: presents fizzle and spray. */
+    /** Rounds left in the rifle's magazine. */
+    rounds: number;
+    reloading: boolean;
+    presentReady: boolean;
+    /** Hit by an EMP: rifle rounds jam and spray, presents fizzle. */
     scrambled: boolean;
     alive: boolean;
   };

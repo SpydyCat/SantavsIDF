@@ -14,6 +14,7 @@ export const BARKS: Record<BarkSpeaker, Partial<Record<BarkKind, readonly string
       'Suspicious packages! Engage!',
       'He is delivering gifts. Classic cover story.',
       'Contact! Someone start drafting the statement.',
+      'He has one of our rifles! Who signed for that?',
     ],
     windup: [
       'Precision fire!',
@@ -25,6 +26,7 @@ export const BARKS: Record<BarkSpeaker, Partial<Record<BarkKind, readonly string
     hurt: [
       'We will investigate ourselves for this!',
       'Unprovoked present!',
+      'That was our rifle! Check the serial number!',
       'I was acting in self-defense!',
       'This is a regrettable incident!',
     ],

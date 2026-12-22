@@ -110,11 +110,22 @@ export const scenarios = [
       await page.waitForFunction(() => window.__game.enemies().length === 2, null, { timeout: 30_000, polling: 50 });
       await page.mouse.up();
       const afterKill = await counts();
-      assert((afterKill.presentFired ?? 0) >= 3, `expected several presents fired, got ${afterKill.presentFired}`);
-      assert((afterKill.explosion ?? 0) >= 3, `expected presents to explode, got ${afterKill.explosion}`);
+      assert((afterKill.shotFired ?? 0) >= 3, `expected several rifle rounds fired, got ${afterKill.shotFired}`);
+      assert(!afterKill.explosion && !afterKill.presentFired, 'holding the trigger should fire the rifle, not presents');
       assert(afterKill.enemyKilled === 1, `expected one kill, got ${afterKill.enemyKilled}`);
       assert((await page.evaluate(() => window.__game.pickups())) === 1, 'the dummy should drop cookies and milk');
       assert((await page.evaluate(() => window.__game.spirit())) > 0, 'combat should fill the Christmas Spirit meter');
+
+      // Reload by hand, with the magazine part spent.
+      const spent = await page.evaluate(() => window.__game.santa());
+      assert(spent.rounds < 30 && !spent.reloading, `the magazine should be part spent: ${JSON.stringify(spent)}`);
+      await page.keyboard.press('KeyR');
+      await page.waitForFunction(() => window.__game.santa().reloading, null, { timeout: 5_000, polling: 16 });
+      await waitSteps(30);
+      await shot('combat-reload');
+      await page.waitForFunction(() => !window.__game.santa().reloading && window.__game.santa().rounds === 30, null, { timeout: 10_000, polling: 16 });
+      const reloaded = await counts();
+      assert(reloaded.reloadStarted === 1 && reloaded.reloadFinished === 1, `expected one reload: ${JSON.stringify(reloaded)}`);
 
       // Hook dummy B (8.2 units away, inside the 9-unit range).
       await aimAt(-8, 2);
@@ -125,6 +136,15 @@ export const scenarios = [
       const hooked = (await enemies()).find((e) => Math.abs(e.x + 8) < 0.01 && Math.abs(e.z - 2) < 0.01);
       assert(hooked && hooked.stunned, 'the hooked dummy should be stunned (dummies are immovable, so it stays put)');
       await shot('combat-hook');
+
+      // Throw a present at dummy C: one blast, and the sack goes on cooldown.
+      await aimAt(4, -8);
+      await page.keyboard.press('KeyG');
+      await page.waitForFunction(() => (window.__game.eventCounts().explosion ?? 0) >= 1, null, { timeout: 5_000, polling: 16 });
+      await shot('combat-present');
+      const thrown = await counts();
+      assert(thrown.presentFired === 1 && thrown.explosion === 1, `expected one present and one blast: ${JSON.stringify(thrown)}`);
+      assert(!(await page.evaluate(() => window.__game.santa().presentReady)), 'the sack should be on cooldown after a throw');
 
       // Silent Night.
       await page.evaluate(() => window.__game.fillSpirit());
@@ -314,7 +334,7 @@ export const scenarios = [
       await waitSteps(20);
       await shot('emp-disabled');
 
-      // 2. Without its shield the operator goes down to presents.
+      // 2. Without its shield the operator goes down to the rifle.
       await fightNearest('shieldOperator');
       await page.evaluate(() => window.__game.heal());
 
@@ -330,12 +350,13 @@ export const scenarios = [
       assert(!(await page.evaluate(() => window.__game.interactPrompt())), 'a sabotaged relay should not offer the prompt again');
       await waitFor(() => window.__game.empPulses().includes('relay'), 'the relay overload pulse', 3_000);
       await waitFor(() => window.__game.santa().scrambled, 'Santa to be scrambled', 2_000);
+      // Each round has a 30% chance to jam: hold the trigger until one does.
       await page.mouse.down();
-      await waitSteps(40);
-      await page.mouse.up();
+      await waitFor(() => (window.__game.eventCounts().roundJammed ?? 0) >= 1, 'a scrambled round to jam', 6_000);
+      await waitSteps(10);
       await shot('emp-scrambled');
+      await page.mouse.up();
       state = await game();
-      assert((state.counts.presentFizzled ?? 0) >= 1, 'a scrambled launcher should fizzle some presents');
 
       // 4. The jammer wakes up once it is on screen, telegraphs, and pulses.
       assert(!state.pulses.includes('jammer'), 'the jammer should stay quiet while off screen');

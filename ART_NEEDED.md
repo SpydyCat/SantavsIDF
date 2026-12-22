@@ -8,7 +8,7 @@ Art the game wants but that could not be found under an acceptable license (CC0 
 
 | Need | Where it's used | Current stand-in | What would be ideal |
 | ----- | ----- | ----- | ----- |
-| **Santa model** | Santa, the whole game | Quaternius' "King" (CC0), repainted as Santa in code, with a hat, beard and belly built from simple shapes (`src/render/views/santaCostume.ts`). It has idle, walk, run and death clips; throwing and getting hit are still shown in code (the present in his hand, a red flash). | A purpose-made Santa with classic proportions, a sack, and throw, hit-react and death clips. |
+| **Santa model** | Santa, the whole game | Quaternius' "King" (CC0), repainted as Santa in code, with a hat, beard and belly built from simple shapes (`src/render/views/santaCostume.ts`). Its gun clips (idle, aim, shoot, run-and-gun) and death clip are used. A thrown present has no gesture yet: it leaves from the rifle. Getting hit is a red flash. | A purpose-made Santa with classic proportions, a sack on his back, a one-handed throw that keeps the rifle in the other hand, and hit-react and death clips. |
 | **Rudolph** | Act 0 crash, Rudolph memory scenes, endings | Not in the game yet. Kenney Holiday Kit has a toy-style static reindeer (CC0) that could stand in. | A reindeer with a red nose, ideally with idle/walk clips, in a style that matches Santa. |
 | **More soldier variety** | Every IDF grunt (Design Doc §8: comic grunts with varied designs) | All Tech Soldiers share Quaternius' "Character Soldier" (CC0); Shield Operators use Quaternius' "SWAT" (CC0), tinted navy. | Several distinct comic-grunt designs per role, with idle/run/aim/death clips. |
 
@@ -16,7 +16,7 @@ Art the game wants but that could not be found under an acceptable license (CC0 
 
 | Need | Where it's used | Current stand-in | What would be ideal |
 | ----- | ----- | ----- | ----- |
-| **Present launcher** (Santa's primary weapon) | Santa's hands | None. Santa holds and throws presents from his hand. | A festive launcher held in the right hand. |
+| **Present sack** | Santa's back; where thrown presents come from | None. Presents appear at the rifle's muzzle. | A bulging sack, worn on the back, that a present can be pulled from. |
 | **Candy-cane grappling hook** | Santa's secondary weapon | A striped line drawn in code with Kenney's candy cane (CC0) at the tip. | A cane hook with a rope or ribbon. |
 | **Santa's sleigh**, intact and wrecked | Act 0 crash site, hub, ending liftoff | None. Only small toboggan sleds exist under CC0. | A full-size sleigh with a wrecked variant. |
 | **Riot shield without real-world markings** | Shield Operator enemy | CreativeTrio's riot shield (CC0), with its "POLICE" texture replaced by a flat see-through tint. | A plain riot or energy shield. |
@@ -52,6 +52,7 @@ Every sound effect is currently synthesized in code (`src/audio/sounds.ts`), one
 | Need | Where it's used | Notes |
 | ----- | ----- | ----- |
 | **Sleigh bells / jingle bells** | Sleigh-bell dash, Rudolph motif, UI | Nothing found under CC0 or CC-BY. Synthesized FM bells stand in for now; a real recording of a single sleigh bell would most improve the Rudolph motif. |
+| **Santa's rifle** (shot, magazine out and in, jam) | Santa's rifle | Synthesized for now. Recorded rifle shots and magazine clicks would sound far better. Not yet searched. |
 | **Santa voice lines** ("Ho ho ho", hurt, death) | Santa | Only generic male grunts exist (qubodup, CC0). The synthesized hurt and down sounds have no voice. |
 | **Kenney "Impact Sounds"** | Hits and impacts | CC0, but kenney.nl refused scripted downloads. Download by hand: https://kenney.nl/assets/impact-sounds |
 | **Kenney "Space Kit"** (newer GLB version) | Radar, antennas, sci-fi props | CC0, same download problem. Download by hand: https://kenney.nl/assets/space-kit |

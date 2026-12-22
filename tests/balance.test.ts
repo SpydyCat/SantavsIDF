@@ -4,8 +4,9 @@ import { JAMMER, RELAY } from '../src/entities/devices';
 import { DOME } from '../src/entities/DomeCore';
 import { DRONE, Drone } from '../src/entities/Drone';
 import type { Enemy } from '../src/entities/Enemy';
-import { LAUNCHER } from '../src/entities/LauncherBattery';
+import { LAUNCHER, LauncherBattery } from '../src/entities/LauncherBattery';
 import { cookies } from '../src/entities/Pickup';
+import { PRESENT } from '../src/entities/Projectile';
 import { RADAR_TRUCK } from '../src/entities/RadarTruck';
 import { SANTA_TUNING } from '../src/entities/Santa';
 import { SHIELD_OPERATOR, ShieldOperator } from '../src/entities/ShieldOperator';
@@ -21,19 +22,19 @@ const ON_SCREEN: ScreenTest = { isOnScreen: () => true };
 const TOWARD_SANTA = Math.PI; // facing -Z, toward Santa at the origin
 const AWAY_FROM_SANTA = 0;
 
-const idle: PlayerControls = { move: { x: 0, z: 0 }, aim: null, dash: false, firing: false, hook: false, special: false, interact: false };
+const idle: PlayerControls = { move: { x: 0, z: 0 }, aim: null, dash: false, firing: false, throwPresent: false, reload: false, hook: false, special: false, interact: false };
 
 function arena(): Game {
   return new Game({ width: 40, depth: 40, groundColor: 0, spawn: { x: 0, z: 0 }, solids: perimeter(40, 40) });
 }
 
-/** Seconds of Santa's present fire (aimed, health kept full) until `enemy` dies; Infinity past `limit`. */
-function timeToKill(enemy: Enemy, limit = 8): number {
+/** Seconds of Santa's rifle fire (aimed, health kept full) until `enemy` dies; Infinity past `limit`. `extra` adds presents. */
+function timeToKill(enemy: Enemy, limit = 8, extra: Partial<PlayerControls> = {}): number {
   const game = arena();
   game.addEnemy(enemy);
   for (let t = 0; t < limit; t += DT) {
     const aim = normalize(sub(enemy.pos, game.santa.pos));
-    game.step(DT, { ...idle, aim, firing: true }, ON_SCREEN);
+    game.step(DT, { ...idle, aim, firing: true, ...extra }, ON_SCREEN);
     game.drainEvents();
     game.santa.health.heal(SANTA_TUNING.maxHealth);
     if (!enemy.alive) return t + DT;
@@ -115,6 +116,20 @@ describe('balance, measured in the simulation', () => {
     const broken = new ShieldOperator(at(6), TOWARD_SANTA);
     broken.breakShield();
     expect(timeToKill(broken)).toBeLessThan(1.5);
+  });
+
+  it('lets one present kill a Tech Soldier it hits', () => {
+    const soldier = new TechSoldier(at(6), TOWARD_SANTA);
+    expect(PRESENT.damage + PRESENT.explosion.damage * 0.9).toBeGreaterThan(TECH_SOLDIER.health);
+    expect(timeToKill(soldier, 1, { firing: false, throwPresent: true })).toBeLessThan(1);
+  });
+
+  it('makes presents the answer to armor: the rifle barely scratches a launcher battery', () => {
+    // Close enough that the battery cannot intercept the presents (inside its minimum range).
+    const pointBlank = LAUNCHER.minRange + SANTA_TUNING.radius;
+    const battery = () => new LauncherBattery(at(pointBlank), TOWARD_SANTA, LAUNCHER.salvoInterval);
+    expect(timeToKill(battery(), 12)).toBe(Infinity);
+    expect(timeToKill(battery(), 12, { throwPresent: true })).toBeLessThan(8);
   });
 
   it('wears an idle Santa down slowly: deaths come from many hits, not from one enemy', () => {

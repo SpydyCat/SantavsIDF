@@ -4,6 +4,7 @@ import { HOOK_TUNING } from '../src/entities/CandyCaneHook';
 import { Enemy } from '../src/entities/Enemy';
 import { cookies } from '../src/entities/Pickup';
 import { PRESENT, makeBullet } from '../src/entities/Projectile';
+import { RIFLE } from '../src/entities/Rifle';
 import { SANTA_TUNING } from '../src/entities/Santa';
 import { TrainingDummy } from '../src/entities/TrainingDummy';
 import type { GameEvent } from '../src/game/events';
@@ -19,6 +20,8 @@ const idle: PlayerControls = {
   aim: null,
   dash: false,
   firing: false,
+  throwPresent: false,
+  reload: false,
   hook: false,
   special: false,
   interact: false,
@@ -53,12 +56,84 @@ function run(game: Game, steps: number, controls: PlayerControls = idle, screen 
 
 const count = (events: GameEvent[], type: GameEvent['type']) => events.filter((e) => e.type === type).length;
 
-describe('present launcher', () => {
+describe('rifle', () => {
+  const shoot: PlayerControls = { ...idle, aim: down, firing: true };
+
+  it('a round hits a dummy for its damage and fills spirit, without exploding', () => {
+    const game = new Game(emptyLevel());
+    const dummy = new TrainingDummy({ x: 0, z: 5 });
+    game.addEnemy(dummy);
+    const events = [...run(game, 1, shoot), ...run(game, 30)];
+    expect(count(events, 'shotFired')).toBe(1);
+    expect(dummy.health.current).toBe(60 - RIFLE.damage);
+    expect(count(events, 'explosion')).toBe(0);
+    expect(game.spirit.value).toBeCloseTo(RIFLE.damage * SpiritMeter.PER_DAMAGE, 9);
+  });
+
+  it('fires ten rounds a second while the trigger is held', () => {
+    const game = new Game(emptyLevel());
+    expect(count(run(game, 60, shoot), 'shotFired')).toBe(10);
+    expect(game.santa.rifle.rounds).toBe(RIFLE.magazine - 10);
+  });
+
+  it('reloads by itself after the last round, and fires again 1.5 s later', () => {
+    const game = new Game(emptyLevel());
+    const shots: number[] = [];
+    const reloads: { started: number[]; finished: number[] } = { started: [], finished: [] };
+    for (let step = 0; step < 300; step++) {
+      for (const e of run(game, 1, shoot)) {
+        if (e.type === 'shotFired') shots.push(step);
+        if (e.type === 'reloadStarted') reloads.started.push(step);
+        if (e.type === 'reloadFinished') reloads.finished.push(step);
+      }
+    }
+    const last = shots[RIFLE.magazine - 1]!;
+    expect(reloads.started).toEqual([last]);
+    expect(reloads.finished).toEqual([last + RIFLE.reloadTime * 60]);
+    expect(shots[RIFLE.magazine]).toBe(last + RIFLE.reloadTime * 60);
+  });
+
+  it('reloads early when asked, but not with a full magazine', () => {
+    const game = new Game(emptyLevel());
+    expect(count(run(game, 1, { ...idle, reload: true }), 'reloadStarted')).toBe(0);
+    run(game, 20, shoot);
+    expect(game.santa.rifle.rounds).toBe(RIFLE.magazine - 4);
+    expect(count(run(game, 1, { ...idle, reload: true }), 'reloadStarted')).toBe(1);
+    expect(count(run(game, 60, shoot), 'shotFired')).toBe(0);
+    run(game, 30);
+    expect(game.santa.rifle.reloading).toBe(false);
+    expect(game.santa.rifle.rounds).toBe(RIFLE.magazine);
+  });
+
+  it('stops a round at a wall, without an explosion', () => {
+    const game = new Game(emptyLevel([{ box: boxAt(0, 3.5, 10, 1), height: 2, color: 0, style: 'wall' }]));
+    const dummy = new TrainingDummy({ x: 0, z: 6 });
+    game.addEnemy(dummy);
+    const events = [...run(game, 1, shoot), ...run(game, 30)];
+    expect(dummy.health.current).toBe(60);
+    expect(count(events, 'explosion')).toBe(0);
+    expect(game.projectiles.length).toBe(0);
+  });
+
+  it('kills a dummy, which drops cookies and milk and gives kill spirit', () => {
+    const game = new Game(emptyLevel());
+    game.addEnemy(new TrainingDummy({ x: 0, z: 5 }));
+    const events = run(game, 150, shoot);
+    expect(count(events, 'enemyKilled')).toBe(1);
+    expect(game.enemies.length).toBe(0);
+    expect(game.pickups.length).toBe(1);
+    expect(game.spirit.value).toBeGreaterThanOrEqual(SpiritMeter.PER_KILL);
+  });
+});
+
+describe('presents', () => {
+  const toss: PlayerControls = { ...idle, aim: down, throwPresent: true };
+
   it('a present hits a dummy for direct damage plus splash, and fills spirit', () => {
     const game = new Game(emptyLevel());
     const dummy = new TrainingDummy({ x: 0, z: 5 });
     game.addEnemy(dummy);
-    const events = [...run(game, 1, { ...idle, aim: down, firing: true }), ...run(game, 40)];
+    const events = [...run(game, 1, toss), ...run(game, 40)];
     // Impact is 0.72 from the center (0.5 body + 0.22 present), so the blast edge distance is 0.22.
     const splash = PRESENT.explosion.damage * (1 - 0.5 * (0.22 / PRESENT.explosion.radius));
     expect(dummy.health.current).toBeCloseTo(60 - PRESENT.damage - splash, 5);
@@ -66,36 +141,27 @@ describe('present launcher', () => {
     expect(game.spirit.value).toBeCloseTo((PRESENT.damage + splash) * SpiritMeter.PER_DAMAGE, 5);
   });
 
-  it('fires about once every 0.21 s while held', () => {
+  it('throws one present every 1.8 s at most, alongside the rifle', () => {
     const game = new Game(emptyLevel());
-    const events = run(game, 60, { ...idle, aim: down, firing: true });
-    expect(count(events, 'presentFired')).toBe(5);
+    const events = run(game, 120, { ...toss, firing: true });
+    expect(count(events, 'presentFired')).toBe(2);
+    expect(count(events, 'shotFired')).toBe(20);
   });
 
   it('bursts against a wall', () => {
     const game = new Game(emptyLevel([{ box: boxAt(0, 3.5, 10, 1), height: 2, color: 0, style: 'wall' }]));
-    const events = [...run(game, 1, { ...idle, aim: down, firing: true }), ...run(game, 30)];
+    const events = [...run(game, 1, toss), ...run(game, 30)];
     const blast = events.find((e) => e.type === 'explosion');
     expect(blast && blast.type === 'explosion' && blast.pos.z).toBeCloseTo(2.95, 5);
   });
 
   it('explodes when it reaches the end of its range', () => {
     const game = new Game(emptyLevel());
-    const events = [...run(game, 1, { ...idle, aim: down, firing: true }), ...run(game, 70)];
+    const events = [...run(game, 1, toss), ...run(game, 70)];
     const blast = events.find((e) => e.type === 'explosion');
     expect(blast?.type).toBe('explosion');
     if (blast?.type === 'explosion') expect(blast.pos.z).toBeCloseTo(SANTA_TUNING.radius + 0.15 + PRESENT.speed * PRESENT.life, 0);
     expect(game.projectiles.length).toBe(0);
-  });
-
-  it('kills a dummy, which drops cookies and milk and gives kill spirit', () => {
-    const game = new Game(emptyLevel());
-    game.addEnemy(new TrainingDummy({ x: 0, z: 5 }));
-    const events = run(game, 150, { ...idle, aim: down, firing: true });
-    expect(count(events, 'enemyKilled')).toBe(1);
-    expect(game.enemies.length).toBe(0);
-    expect(game.pickups.length).toBe(1);
-    expect(game.spirit.value).toBeGreaterThanOrEqual(SpiritMeter.PER_KILL);
   });
 });
 

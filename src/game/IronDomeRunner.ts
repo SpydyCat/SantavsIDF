@@ -26,6 +26,7 @@ export type BossPhase = 1 | 2 | 3 | 4;
 export type IronDomeMoment =
   | 'start'
   | 'firstIntercept'
+  | 'armorHint'
   | 'interceptHint'
   | 'batteryLost'
   | 'radar'
@@ -183,6 +184,9 @@ export class IronDomeRunner extends Mission {
       case 'radarLock':
         this.moment('radarLock');
         break;
+      case 'enemyHit':
+        if (event.blocked && this.isArmored(event.enemyId)) this.moment('armorHint');
+        break;
       case 'explosion':
         if (event.team === 'santa' && this.phase === 3 && this.core.insideShell(event.pos)) this.absorb();
         break;
@@ -302,6 +306,11 @@ export class IronDomeRunner extends Mission {
     const lines = this.fight.lines.respawn;
     const line = lines[(this.retries - 1) % Math.max(1, lines.length)];
     if (line) this.say(line);
+  }
+
+  /** The batteries and the truck shrug off rifle rounds; presents are the answer. */
+  private isArmored(enemyId: number): boolean {
+    return this.batteries.some((b) => b.id === enemyId) || this.truck?.id === enemyId;
   }
 
   // ---------- The dome's voice ----------

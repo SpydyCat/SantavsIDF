@@ -6,7 +6,7 @@ export const EMP = {
   scrambleTime: 4,
   /** Seconds for a pulse to grow to its full radius. */
   expandTime: 0.45,
-  /** A scrambled present launcher: chance each present fizzles, and its random spread (radians either side). */
+  /** Santa's scrambled weapons: chance each round or present misfires, and their random spread (radians either side). */
   santaFizzleChance: 0.3,
   santaSpread: 0.35,
 } as const;

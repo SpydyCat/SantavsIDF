@@ -14,14 +14,14 @@ const BOSS_PARTS: ReadonlySet<EnemyType> = new Set<EnemyType>(['launcherBattery'
 const NEAR_BLAST = 3;
 
 /**
- * The shake and hit-stop of each event. Santa's own presents go off several
- * times a second, so they do neither; hits on Santa, kills and the big boss
- * moments do. Hit-stop stays short enough never to cost the player a dodge.
+ * The shake and hit-stop of each event. Santa's rifle fires ten times a second,
+ * so it does neither; his presents give a small kick; hits on Santa, kills and
+ * the big boss moments land hardest. Hit-stop stays short enough never to cost the player a dodge.
  */
 export function juiceFor(event: PlayEvent, santa: Vec2): Juice {
   switch (event.type) {
     case 'explosion':
-      if (event.team === 'santa') return NONE;
+      if (event.team === 'santa') return { shake: 0.2, hitStop: 0 };
       return { shake: distance(event.pos, santa) <= event.radius + NEAR_BLAST ? 0.35 : 0.15, hitStop: 0 };
     case 'santaHit':
       return { shake: Math.min(0.6, 0.3 + event.damage / 100), hitStop: 0.06 };

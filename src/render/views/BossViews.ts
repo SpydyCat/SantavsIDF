@@ -18,6 +18,7 @@ import type { Enemy } from '../../entities/Enemy';
 import { LAUNCHER, LauncherBattery } from '../../entities/LauncherBattery';
 import { RADAR_TRUCK, RadarTruck } from '../../entities/RadarTruck';
 import { EnemyViewBase } from './EnemyViews';
+import { noOutline } from '../toon';
 
 /** A flat ring lying on the ground, drawn on top of it without outlines. */
 function groundRing(radius: number, width: number, color: number, opacity: number): Mesh<RingGeometry, MeshBasicMaterial> {
@@ -29,7 +30,7 @@ function groundRing(radius: number, width: number, color: number, opacity: numbe
 /** Effect meshes: no outline, drawn after the ground. */
 function flat<T extends Mesh>(mesh: T, y: number): T {
   mesh.position.y = y;
-  mesh.userData.outlineParameters = { visible: false };
+  noOutline(mesh);
   mesh.renderOrder = 1;
   return mesh;
 }
@@ -64,7 +65,7 @@ export class LauncherBatteryView extends EnemyViewBase {
     for (let i = 0; i < LAUNCHER.magazine; i++) {
       const pip = new Mesh(pipGeometry, new MeshBasicMaterial({ color: 0x7df9ff }));
       pip.position.set((i - (LAUNCHER.magazine - 1) / 2) * PIP_GAP, PIP_HEIGHT, 0);
-      pip.userData.outlineParameters = { visible: false };
+      noOutline(pip);
       this.pips.push(pip);
       this.root.add(pip);
     }
@@ -197,7 +198,7 @@ export class DomeCoreView extends EnemyViewBase {
     this.addModel(assets, 'domeCore');
     this.glow = new Mesh(new SphereGeometry(0.75, 16, 12), new MeshBasicMaterial({ color: 0x4cc9ff, transparent: true, opacity: 0.85 }));
     this.glow.position.y = 0.8;
-    this.glow.userData.outlineParameters = { visible: false };
+    noOutline(this.glow);
     this.body.add(this.glow);
     this.buildShell();
     this.root.add(this.shell, this.shardGroup, this.ringWarning);
@@ -274,7 +275,7 @@ export class DomeCoreView extends EnemyViewBase {
     // SphereGeometry measures phi from -X toward +Z; heading a is at phi = a + π/2.
     const dome = new Mesh(new SphereGeometry(r, 64, 16, half + Math.PI / 2, Math.PI * 2 - 2 * half, 0, Math.PI / 2), this.shellMaterial);
     dome.scale.y = SHELL_SQUASH;
-    dome.userData.outlineParameters = { visible: false };
+    noOutline(dome);
     dome.renderOrder = 2;
     // RingGeometry measures theta from +X toward -Z once laid flat; heading a is at theta = a - π/2.
     const footprint = new Mesh(
@@ -285,7 +286,7 @@ export class DomeCoreView extends EnemyViewBase {
     for (const side of [-1, 1]) {
       const pylon = new Mesh(new CylinderGeometry(0.14, 0.2, 2.4, 10), new MeshBasicMaterial({ color: 0x7df9ff }));
       pylon.position.set(Math.sin(side * half) * r, 1.2, Math.cos(side * half) * r);
-      pylon.userData.outlineParameters = { visible: false };
+      noOutline(pylon);
       this.shell.add(pylon);
     }
   }
@@ -300,7 +301,7 @@ export class DomeCoreView extends EnemyViewBase {
       const out = { x: Math.sin(heading), z: Math.cos(heading) };
       const mesh = new Mesh(new TetrahedronGeometry(0.35 + (i % 3) * 0.15), this.shardMaterial);
       mesh.position.set(out.x * r * Math.cos(elevation), r * SHELL_SQUASH * Math.sin(elevation), out.z * r * Math.cos(elevation));
-      mesh.userData.outlineParameters = { visible: false };
+      noOutline(mesh);
       const speed = 3 + (i % 5);
       this.shards.push({ mesh, velocity: { x: out.x * speed, y: 4 + (i % 4), z: out.z * speed }, spin: 6 + (i % 7) });
       this.shardGroup.add(mesh);

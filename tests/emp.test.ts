@@ -16,6 +16,8 @@ const idle: PlayerControls = {
   aim: null,
   dash: false,
   firing: false,
+  throwPresent: false,
+  reload: false,
   hook: false,
   special: false,
   interact: false,
@@ -78,29 +80,42 @@ describe('EMP pulse', () => {
 });
 
 describe('scrambled effects', () => {
-  it('a scrambled present launcher sprays and some presents fizzle', () => {
+  it('a scrambled rifle sprays, and some rounds jam', () => {
     const aim: Vec2 = { x: 0, z: 1 };
     const game = new Game(level());
     game.santa.scramble(100);
     const events = run(game, 600, offScreen, { ...idle, aim, firing: true });
-    const fired = ofType(events, 'presentFired').length;
-    const fizzled = ofType(events, 'presentFizzled').length;
-    expect(fired).toBeGreaterThan(40);
-    expect(fizzled / fired).toBeGreaterThan(0.15);
-    expect(fizzled / fired).toBeLessThan(0.45);
+    const fired = ofType(events, 'shotFired').length;
+    const jammed = ofType(events, 'roundJammed').length;
+    expect(fired + jammed).toBeGreaterThan(50);
+    expect(jammed / (fired + jammed)).toBeGreaterThan(0.15);
+    expect(jammed / (fired + jammed)).toBeLessThan(0.45);
 
-    // Fire a few more and look at the directions of the presents in flight.
+    // Fire a few more and look at the directions of the rounds in flight.
     const spray = new Game(level());
     spray.santa.scramble(100);
     run(spray, 40, offScreen, { ...idle, aim, firing: true });
     const errors = spray.projectiles.map((p) => Math.abs(angleDifference(angleOf(aim), angleOf(p.vel))));
+    expect(errors.length).toBeGreaterThan(2);
     expect(Math.max(...errors)).toBeGreaterThan(0.05);
     expect(Math.max(...errors)).toBeLessThanOrEqual(EMP.santaSpread + 1e-9);
   });
 
-  it('an unscrambled launcher never fizzles and fires dead straight', () => {
+  it('scrambled presents fizzle too', () => {
     const game = new Game(level());
-    const events = run(game, 40, offScreen, { ...idle, aim: { x: 0, z: 1 }, firing: true });
+    game.santa.scramble(100);
+    const events = run(game, 3600, offScreen, { ...idle, aim: { x: 0, z: 1 }, throwPresent: true });
+    const thrown = ofType(events, 'presentFired').length;
+    const fizzled = ofType(events, 'presentFizzled').length;
+    expect(thrown + fizzled).toBeGreaterThan(30);
+    expect(fizzled).toBeGreaterThan(3);
+    expect(thrown).toBeGreaterThan(15);
+  });
+
+  it('unscrambled weapons never misfire and fire dead straight', () => {
+    const game = new Game(level());
+    const events = run(game, 120, offScreen, { ...idle, aim: { x: 0, z: 1 }, firing: true, throwPresent: true });
+    expect(ofType(events, 'roundJammed')).toHaveLength(0);
     expect(ofType(events, 'presentFizzled')).toHaveLength(0);
     for (const p of game.projectiles) expect(p.vel.x).toBe(0);
   });

@@ -9,9 +9,13 @@ function blast(team: 'santa' | 'enemy', x: number): PlayEvent {
 }
 
 describe('juiceFor', () => {
-  it("never shakes or stops for Santa's own presents", () => {
-    expect(juiceFor(blast('santa', 0), SANTA)).toEqual({ shake: 0, hitStop: 0 });
+  it("never shakes or stops for Santa's rifle; his presents only kick a little, without a stop", () => {
+    expect(juiceFor({ type: 'shotFired', pos: SANTA, dir: { x: 0, z: 1 } }, SANTA)).toEqual({ shake: 0, hitStop: 0 });
     expect(juiceFor({ type: 'presentFired', pos: SANTA }, SANTA)).toEqual({ shake: 0, hitStop: 0 });
+    const present = juiceFor(blast('santa', 0), SANTA);
+    expect(present.hitStop).toBe(0);
+    expect(present.shake).toBeGreaterThan(0);
+    expect(present.shake).toBeLessThan(juiceFor(blast('enemy', 3), SANTA).shake);
   });
 
   it('shakes harder for an enemy blast close to Santa', () => {

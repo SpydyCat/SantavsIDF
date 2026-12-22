@@ -37,6 +37,28 @@ function zap(v: Voice): number {
  */
 export const SOUNDS = {
   // ---------- Santa ----------
+  /** Santa's rifle: a sharp crack over a low thump, heavier than the soldiers' guns. */
+  santaRifle: (v) =>
+    Math.max(
+      noise(v, { filter: 'bandpass', freq: 2600, q: 0.8, decay: 0.06, gain: 0.3 }),
+      noise(v, { filter: 'lowpass', freq: 900, freqEnd: 200, decay: 0.09, gain: 0.32 }),
+      tone(v, { type: 'sine', freq: 140, freqEnd: 55, decay: 0.08, gain: 0.3 }),
+    ),
+  /** The empty magazine coming out. */
+  magOut: (v) =>
+    Math.max(
+      noise(v, { filter: 'bandpass', freq: 3200, q: 5, decay: 0.03, gain: 0.3 }),
+      noise(v, { filter: 'bandpass', freq: 1800, q: 4, decay: 0.05, gain: 0.25, at: 0.08 }),
+    ),
+  /** A fresh magazine slapped in, then the bolt racked. */
+  magIn: (v) =>
+    Math.max(
+      noise(v, { filter: 'bandpass', freq: 1400, q: 3, decay: 0.05, gain: 0.35 }),
+      noise(v, { filter: 'bandpass', freq: 3600, q: 5, decay: 0.03, gain: 0.3, at: 0.12 }),
+      noise(v, { filter: 'bandpass', freq: 2400, q: 5, decay: 0.04, gain: 0.3, at: 0.19 }),
+    ),
+  /** A jammed round: a dry click. */
+  jam: (v) => noise(v, { filter: 'bandpass', freq: 4200, q: 6, decay: 0.03, gain: 0.35 }),
   throw: (v) =>
     Math.max(
       noise(v, { filter: 'bandpass', freq: 900, freqEnd: 2400, q: 1.2, attack: 0.01, decay: 0.09, gain: 0.22 }),

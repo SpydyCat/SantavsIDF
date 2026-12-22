@@ -4,7 +4,7 @@ import { type Hit, type HitOutcome, NO_EFFECT } from './hits';
 
 export const SHIELD_OPERATOR = {
   radius: 0.55,
-  health: 70,
+  health: 64,
   speed: 2.4,
   /** Without the shield the operator drops the careful shuffle. */
   speedUnshielded: 3.6,

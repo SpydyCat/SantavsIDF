@@ -100,6 +100,14 @@ body {
   background: linear-gradient(#e9f5ff, #74b9ff);
 }
 
+.hud-ammo .hud-fill {
+  background: linear-gradient(#ffe39a, #c9962b);
+}
+
+.hud-ammo .hud-fill.reloading {
+  background: repeating-linear-gradient(-45deg, #a8936a 0 6px, #7d6c4c 6px 12px);
+}
+
 .hud-pips {
   display: flex;
   gap: 8px;

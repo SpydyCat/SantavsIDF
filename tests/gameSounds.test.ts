@@ -8,6 +8,10 @@ const AT = { x: 3, z: -2 };
 
 /** One of every event, so a new event type has to be listed here (the typecheck enforces it). */
 const SAMPLES: { [K in PlayEvent['type']]: Extract<PlayEvent, { type: K }> } = {
+  shotFired: { type: 'shotFired', pos: AT, dir: { x: 0, z: 1 } },
+  roundJammed: { type: 'roundJammed', pos: AT },
+  reloadStarted: { type: 'reloadStarted' },
+  reloadFinished: { type: 'reloadFinished' },
   presentFired: { type: 'presentFired', pos: AT },
   presentFizzled: { type: 'presentFizzled', pos: AT },
   explosion: { type: 'explosion', pos: AT, radius: 1, team: 'santa' },

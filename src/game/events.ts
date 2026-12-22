@@ -9,8 +9,15 @@ import type { PickupKind } from '../entities/Pickup';
  * to react to. The simulation never waits on them.
  */
 export type GameEvent =
+  /** A round left Santa's rifle. */
+  | { type: 'shotFired'; pos: Vec2; dir: Vec2 }
+  /** The rifle started reloading: the magazine ran dry, or the player asked. */
+  | { type: 'reloadStarted' }
+  | { type: 'reloadFinished' }
+  /** A scrambled rifle's round that jammed instead of firing. */
+  | { type: 'roundJammed'; pos: Vec2 }
   | { type: 'presentFired'; pos: Vec2 }
-  /** A scrambled launcher's present that never made it out. */
+  /** A scrambled present that fizzled and never made it out. */
   | { type: 'presentFizzled'; pos: Vec2 }
   | { type: 'explosion'; pos: Vec2; radius: number; team: Team }
   | { type: 'enemyHit'; enemyId: number; pos: Vec2; blocked: boolean }

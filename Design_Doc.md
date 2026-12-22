@@ -42,7 +42,8 @@ The game is political satire: an absurd, warm, dark-humored story about a cartoo
 
 ### **4.2 Santa’s Moveset (draft)**
 
-* **Primary weapon:** present launcher. Wrapped presents work as projectiles and explode on contact.  
+* **Primary weapon:** a rifle, picked up at the crash site. Full-auto, 30-round magazine, reloads. Bad adults get lead.  
+* **Presents:** wrapped presents are thrown on a short cooldown and explode on contact. Armored targets shrug off the rifle, so presents are the answer to armor.  
 * **Secondary:** candy-cane hook (grapple and pull, breaks shields).  
 * **Dash:** sleigh-bell dash with brief invulnerability.  
 * **Special:** Christmas Spirit meter fills from combat and from collecting Rudolph’s memory items; spends on a screen-clearing “Silent Night” move that stuns enemies.  

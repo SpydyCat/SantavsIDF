@@ -1,6 +1,7 @@
 import {
   type ColorRepresentation,
   DataTexture,
+  type Mesh,
   MeshToonMaterial,
   NearestFilter,
   RedFormat,
@@ -43,4 +44,14 @@ export function toonMaterial(color: ColorRepresentation, options: ToonOptions = 
     transparent: options.transparent ?? false,
     opacity: options.opacity ?? 1,
   });
+}
+
+/**
+ * Leaves `mesh` out of the outline pass (glows, lights, effects). OutlineEffect
+ * reads this from the material, so the material must not be shared with outlined meshes.
+ */
+export function noOutline<T extends Mesh>(mesh: T): T {
+  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  for (const material of materials) material.userData.outlineParameters = { visible: false };
+  return mesh;
 }

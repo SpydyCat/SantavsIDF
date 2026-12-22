@@ -1,39 +1,47 @@
-import { Group, Mesh, type MeshToonMaterial, type Object3D, Vector3 } from 'three';
+import { type AnimationClip, AnimationMixer, ConeGeometry, Group, Mesh, type MeshToonMaterial, type Object3D, Vector3 } from 'three';
 import type { AssetLibrary } from '../../assets/AssetLibrary';
 import { dot, fromAngle, length, lerpVec, scale } from '../../core/math';
 import type { Santa } from '../../entities/Santa';
 import { Animator } from '../Animator';
+import { noOutline, toonMaterial } from '../toon';
 import { ScrambleSparks } from './ScrambleSparks';
 import { dressAsSanta, requireBone } from './santaCostume';
 
 /** Clip names in Quaternius' "King". */
 const CLIP = {
-  idle: 'CharacterArmature|Idle',
-  walk: 'CharacterArmature|Walk',
-  sprint: 'CharacterArmature|Run',
+  /**
+   * Rifle raised and pointed at the cursor, so his aim reads even standing still.
+   * Also the pose the rifle is fitted to his hands in.
+   */
+  idle: 'CharacterArmature|Idle_Gun_Pointing',
+  shoot: 'CharacterArmature|Idle_Gun_Shoot',
+  run: 'CharacterArmature|Run_Shoot',
   death: 'CharacterArmature|Death',
 } as const;
 
-/** Ground speeds (world units/s) of the walk and run clips at timeScale 1: how fast a planted foot slides back. */
-const WALK_CLIP_SPEED = 1.4;
-const SPRINT_CLIP_SPEED = 3.2;
-/** Where both clips are equally far from their natural speed (the geometric mean). */
-const SPRINT_ABOVE = 2.1;
+/** Ground speed (world units/s) of the run clip at timeScale 1: how fast a planted foot slides back. */
+const RUN_CLIP_SPEED = 3.2;
 const HURT_FLASH = 0.15;
-const THROW_HIDE = 0.1;
+/** After a shot, standing Santa keeps firing in the shooting clip this long. */
+const SHOOTING_HOLD = 0.2;
+const MUZZLE_FLASH = 0.05;
 
-/** Santa's model, animation, held present, hurt flash and death. Faces +Z at rotation.y = 0. */
+/** Where Santa's right hand closes on the rifle, in the rifle model's space (barrel along +Z, magazine bottom at y = 0). */
+const GRIP = new Vector3(0, 0.12, -0.17);
+/** The end of the barrel, in the same space. */
+const MUZZLE = new Vector3(0, 0.23, 0.43);
+
+/** Santa's model, his rifle and its muzzle flash, animation, hurt flash and death. Faces +Z at rotation.y = 0. */
 export class SantaView {
   readonly root = new Group();
   private readonly model: Object3D;
   private readonly animator: Animator;
-  private readonly handR: Object3D;
-  private readonly heldPresent: Object3D;
+  private readonly flash: Mesh;
   private readonly materials: MeshToonMaterial[] = [];
   private readonly sparks = new ScrambleSparks(0.55, 0.3, 1.8);
-  private readonly handWorld = new Vector3();
   private hurtTimer = 0;
-  private throwTimer = 0;
+  private shootingTimer = 0;
+  private flashTimer = 0;
 
   constructor(assets: AssetLibrary) {
     this.model = assets.instance('santa', { uniqueMaterials: true });
@@ -42,19 +50,25 @@ export class SantaView {
       if (o instanceof Mesh) this.materials.push(...(Array.isArray(o.material) ? o.material : [o.material]));
     });
     this.root.add(this.model);
-    this.animator = new Animator(this.model, assets.clips('santa'));
-    // Animator ignores unknown names, which would leave Santa frozen without an error.
-    for (const name of Object.values(CLIP)) if (!this.animator.has(name)) throw new Error(`Santa model has no clip "${name}"`);
-    this.animator.play(CLIP.idle);
-    this.handR = requireBone(this.model, 'WristR');
 
-    this.heldPresent = assets.instance('presentA');
-    this.heldPresent.scale.setScalar(0.75);
-    this.root.add(this.heldPresent, this.sparks.root);
+    const clips = assets.clips('santa');
+    for (const name of Object.values(CLIP)) {
+      if (!clips.some((c) => c.name === name)) throw new Error(`Santa model has no clip "${name}"`);
+    }
+    const rifle = assets.instance('rifle');
+    gripRifle(this.model, requireBone(this.model, 'WristR'), rifle, clips.find((c) => c.name === CLIP.idle)!);
+    this.flash = muzzleFlash();
+    rifle.add(this.flash);
+
+    this.animator = new Animator(this.model, clips);
+    this.animator.play(CLIP.idle);
+    this.root.add(this.sparks.root);
   }
 
-  onThrow(): void {
-    this.throwTimer = THROW_HIDE;
+  onShot(): void {
+    this.shootingTimer = SHOOTING_HOLD;
+    this.flashTimer = MUZZLE_FLASH;
+    this.flash.rotation.z = Math.random() * Math.PI;
   }
 
   onHurt(): void {
@@ -67,21 +81,22 @@ export class SantaView {
     this.root.position.set(p.x, 0, p.z);
     this.root.rotation.y = santa.facing;
     this.sparks.update(santa.alive && santa.scrambled, time);
+    this.flashTimer = Math.max(0, this.flashTimer - dt);
+    this.flash.visible = this.flashTimer > 0;
 
     if (!santa.alive) {
       this.animator.playOnce(CLIP.death);
       this.animator.update(dt);
       this.model.rotation.x = 0;
       this.model.visible = true;
-      this.heldPresent.visible = false;
       this.setFlash(0);
       return;
     }
     this.model.rotation.x = santa.isDashing ? 0.3 : 0;
 
+    this.shootingTimer = Math.max(0, this.shootingTimer - dt);
     this.chooseAnimation(santa);
     this.animator.update(dt);
-    this.placeHeldPresent(dt);
 
     this.hurtTimer = Math.max(0, this.hurtTimer - dt);
     this.setFlash(this.hurtTimer > 0 ? 0.8 : 0);
@@ -93,27 +108,16 @@ export class SantaView {
   private chooseAnimation(santa: Santa): void {
     const speed = length(santa.vel);
     if (santa.isDashing) {
-      this.animator.play(CLIP.sprint, 1.8, 0.05);
+      this.animator.play(CLIP.run, 1.8, 0.05);
       return;
     }
     if (speed < 0.3) {
-      this.animator.play(CLIP.idle);
+      this.animator.play(this.shootingTimer > 0 ? CLIP.shoot : CLIP.idle);
       return;
     }
     // Backpedaling (moving against the facing direction) plays the cycle in reverse.
     const backwards = dot(scale(santa.vel, 1 / speed), fromAngle(santa.facing)) < -0.35 ? -1 : 1;
-    if (speed > SPRINT_ABOVE) this.animator.play(CLIP.sprint, (backwards * speed) / SPRINT_CLIP_SPEED);
-    else this.animator.play(CLIP.walk, (backwards * speed) / WALK_CLIP_SPEED);
-  }
-
-  /** Keeps the next present in Santa's right hand, hidden for a moment after each throw. */
-  private placeHeldPresent(dt: number): void {
-    this.throwTimer = Math.max(0, this.throwTimer - dt);
-    this.heldPresent.visible = this.throwTimer <= 0;
-    this.root.updateMatrixWorld(true);
-    this.handR.getWorldPosition(this.handWorld);
-    this.root.worldToLocal(this.handWorld);
-    this.heldPresent.position.set(this.handWorld.x, this.handWorld.y - 0.12, this.handWorld.z + 0.12);
+    this.animator.play(CLIP.run, (backwards * speed) / RUN_CLIP_SPEED);
   }
 
   private setFlash(intensity: number): void {
@@ -122,4 +126,32 @@ export class SantaView {
       m.emissiveIntensity = intensity;
     }
   }
+}
+
+/**
+ * Puts the rifle in Santa's right hand. In the aiming pose it points straight
+ * ahead and stands upright with GRIP in the hand; parented to the wrist, it then follows every clip.
+ */
+function gripRifle(model: Object3D, hand: Object3D, rifle: Object3D, aimPose: AnimationClip): void {
+  const mixer = new AnimationMixer(model);
+  mixer.clipAction(aimPose).play();
+  mixer.setTime(0);
+  model.updateMatrixWorld(true);
+  const handAt = model.worldToLocal(hand.getWorldPosition(new Vector3()));
+  rifle.position.copy(handAt).sub(GRIP);
+  model.add(rifle);
+  model.updateMatrixWorld(true);
+  hand.attach(rifle);
+  mixer.stopAllAction();
+  mixer.uncacheRoot(model);
+}
+
+/** A short, bright cone out of the barrel, shown for a moment after each shot. */
+function muzzleFlash(): Mesh {
+  const flash = new Mesh(new ConeGeometry(0.07, 0.24, 6), toonMaterial(0xffe680, { emissive: 0xffb703, emissiveIntensity: 1.4 }));
+  flash.geometry.rotateX(Math.PI / 2); // tip along +Z, out of the barrel
+  flash.position.copy(MUZZLE).add(new Vector3(0, 0, 0.12));
+  noOutline(flash);
+  flash.visible = false;
+  return flash;
 }

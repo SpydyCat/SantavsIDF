@@ -16,6 +16,8 @@ const idle: PlayerControls = {
   aim: null,
   dash: false,
   firing: false,
+  throwPresent: false,
+  reload: false,
   hook: false,
   special: false,
   interact: false,

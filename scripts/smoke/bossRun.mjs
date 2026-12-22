@@ -100,7 +100,7 @@ export const bossRun = {
     const lines = await page.evaluate(() => window.__game.announcements());
     assert(lines.length >= 8, `expected the dome to keep talking, got ${lines.length} lines`);
     const sounds = await page.evaluate(() => window.__audio.counts());
-    const heard = ['interceptor', 'intercept', 'missile', 'radarLock', 'blast', 'bossPhase', 'domeCracked', 'paChime', 'levelComplete'];
+    const heard = ['santaRifle', 'throw', 'presentPop', 'interceptor', 'intercept', 'missile', 'radarLock', 'blast', 'bossPhase', 'domeCracked', 'paChime', 'levelComplete'];
     const unheard = heard.filter((id) => !(sounds[id] > 0));
     assert(unheard.length === 0, `sounds never played: ${unheard.join(', ')}`);
     // The ending card is the Rudolph motif: the music fades to silence and one bell rings.
@@ -181,7 +181,10 @@ async function batteries(pilot, state) {
   const stand = d > 1e-6 ? { x: target.x + ((santa.x - target.x) / d) * POINT_BLANK, z: target.z + ((santa.z - target.z) / d) * POINT_BLANK } : target;
   await pilot.walk(stand, state);
   await pilot.fire(d < 9);
-  if (d < 9) await pilot.aim(target.x, target.z);
+  if (d >= 9) return;
+  // The rifle barely scratches the armor. The first present on the way in gets intercepted; the next lands.
+  await pilot.aim(target.x, target.z);
+  if (state.santa.presentReady) await pilot.throwPresent();
 }
 
 /** Phase 2: keep near the truck and shoot it; pop a canister when the truck drives past one. */
@@ -201,7 +204,9 @@ async function radar(pilot, state) {
   await pilot.walk(stand, state);
   const aimAt = canister ?? truck;
   await pilot.aim(aimAt.x, aimAt.z);
-  await pilot.fire(distance(aimAt, santa) < 11);
+  const inRange = distance(aimAt, santa) < 11;
+  await pilot.fire(inRange);
+  if (inRange && state.santa.presentReady) await pilot.throwPresent();
 }
 
 /** Phase 3: round the outside of the shell to the gap, then in, then hold a spot inside and fire at the core. */
@@ -218,6 +223,8 @@ async function dome(pilot, state) {
     await pilot.steer(toward === 0 ? null : { x: radial.x * toward, z: radial.z * toward });
     await pilot.aim(core.x, core.z);
     await pilot.fire(true);
+    // Only explosions inside the shell overload it.
+    if (state.santa.presentReady) await pilot.throwPresent();
     return;
   }
   await pilot.fire(false);

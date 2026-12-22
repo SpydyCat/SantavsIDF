@@ -4,6 +4,7 @@ import type { ModelKey } from '../../assets/manifest';
 import { type Device, EmpBomb, EmpCanister, JammerPylon, Relay } from '../../entities/devices';
 import { TelegraphRing } from './TelegraphRing';
 import type { EntityView } from './ViewPool';
+import { noOutline } from '../toon';
 
 /** EMP role color: everything electric and friendly-fire-prone glows this cyan. */
 const EMP_CYAN = 0x4cc9ff;
@@ -63,7 +64,7 @@ export abstract class DeviceView implements EntityView {
     const material = new MeshBasicMaterial({ color });
     const mesh = new Mesh(lightGeometry, material);
     mesh.position.set(x, y, z);
-    mesh.userData.outlineParameters = { visible: false };
+    noOutline(mesh);
     this.root.add(mesh);
     this.lights.push(material);
     return material;

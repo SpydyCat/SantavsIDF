@@ -45,6 +45,10 @@ export function autopilot(page) {
       if (on) await page.mouse.down();
       else await page.mouse.up();
     },
+    /** Throws a present at the cursor (G); a no-op while the sack is on cooldown. */
+    async throwPresent() {
+      await page.keyboard.press('KeyG');
+    },
     async release() {
       for (const key of [...held]) await hold(key, false);
       await pilot.fire(false);

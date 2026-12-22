@@ -15,7 +15,7 @@ export interface Hit {
 export interface HitOutcome {
   /** Health actually removed. */
   dealt: number;
-  /** True if a shield or similar stopped the hit. */
+  /** True if a shield or armor stopped the hit (armor still lets a little through). */
   blocked: boolean;
 }
 

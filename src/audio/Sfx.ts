@@ -4,6 +4,7 @@ import { SOUNDS, SOUND_IDS, type SoundId, isSoundId } from './sounds';
 const MAX_VOICES = 24;
 /** Sounds that can repeat fast (automatic fire, bursts) play at most this often. */
 const MIN_GAP: Partial<Record<SoundId, number>> = {
+  santaRifle: 0.05,
   throw: 0.06,
   presentPop: 0.05,
   enemyHit: 0.04,
@@ -17,6 +18,7 @@ const MIN_GAP: Partial<Record<SoundId, number>> = {
 const DEFAULT_GAP = 0.02;
 /** Sounds that shift a little in pitch each time, so repeats do not drone. */
 const VARIED: ReadonlySet<SoundId> = new Set<SoundId>([
+  'santaRifle',
   'throw',
   'presentPop',
   'enemyHit',

@@ -98,8 +98,8 @@ export class WorldView {
 
   private react(event: PlayEvent): void {
     switch (event.type) {
-      case 'presentFired':
-        this.santa.onThrow();
+      case 'shotFired':
+        this.santa.onShot();
         break;
       case 'enemyHit':
         if (event.blocked) this.effects.sparks(event.pos);
@@ -128,6 +128,7 @@ export class WorldView {
         this.effects.shockwave(event.pos, 0.9, 0xd62828, 0.2);
         break;
       case 'presentFizzled':
+      case 'roundJammed':
         this.effects.fizzle(event.pos);
         break;
       case 'empPulse':

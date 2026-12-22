@@ -1,5 +1,6 @@
 import { type Vec2, scale } from '../core/math';
 import type { Team } from './hits';
+import { RIFLE } from './Rifle';
 
 export type ProjectileKind = 'present' | 'bullet';
 
@@ -25,13 +26,13 @@ export interface Projectile {
   alive: boolean;
 }
 
-/** Present launcher shots (Design Doc §4.2: wrapped presents that explode on contact). */
+/** Thrown presents (Design Doc §4.2: wrapped presents that explode on contact). */
 export const PRESENT = {
-  speed: 17,
-  life: 0.85,
+  speed: 15,
+  life: 0.9,
   radius: 0.22,
-  damage: 10,
-  explosion: { radius: 1.5, damage: 9 } as Explosive,
+  damage: 12,
+  explosion: { radius: 2.2, damage: 40 } as Explosive,
 } as const;
 
 let nextProjectileId = 1;
@@ -52,6 +53,24 @@ export function makePresent(pos: Vec2, dir: Vec2): Projectile {
   };
 }
 
+/** One of Santa's rifle rounds. */
+export function makeRound(pos: Vec2, dir: Vec2): Projectile {
+  return {
+    id: nextProjectileId++,
+    kind: 'bullet',
+    team: 'santa',
+    pos: { x: pos.x, z: pos.z },
+    prevPos: { x: pos.x, z: pos.z },
+    vel: scale(dir, RIFLE.speed),
+    radius: RIFLE.radius,
+    damage: RIFLE.damage,
+    life: RIFLE.life,
+    explosive: null,
+    alive: true,
+  };
+}
+
+/** An enemy bullet. */
 export function makeBullet(pos: Vec2, dir: Vec2, speed: number, damage: number, life = 2): Projectile {
   return {
     id: nextProjectileId++,

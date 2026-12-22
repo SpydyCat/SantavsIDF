@@ -5,8 +5,9 @@ import { DOME, DomeCore } from '../src/entities/DomeCore';
 import type { Enemy } from '../src/entities/Enemy';
 import { InterceptorDrone } from '../src/entities/InterceptorDrone';
 import { LAUNCHER, LauncherBattery } from '../src/entities/LauncherBattery';
-import { makePresent } from '../src/entities/Projectile';
+import { makePresent, makeRound } from '../src/entities/Projectile';
 import { RADAR_TRUCK, RadarTruck } from '../src/entities/RadarTruck';
+import { RIFLE } from '../src/entities/Rifle';
 import type { GameEvent } from '../src/game/events';
 import { Game, type PlayerControls, type ScreenTest } from '../src/game/Game';
 import { ABSORB_SPIRIT, CRACK_DELAY, IronDomeRunner, LAUNCH_COST, PHASE_BEAT } from '../src/game/IronDomeRunner';
@@ -19,6 +20,8 @@ const idle: PlayerControls = {
   aim: null,
   dash: false,
   firing: false,
+  throwPresent: false,
+  reload: false,
   hook: false,
   special: false,
   interact: false,
@@ -78,6 +81,19 @@ describe('launcher battery: interception', () => {
     const events = step(game, 30);
     expect(count(events, 'interceptorLaunched')).toBe(0);
     expect(b.health.current).toBeLessThan(LAUNCHER.health);
+  });
+
+  it('never targets rifle rounds, and its armor lets only a fifth of their damage through', () => {
+    const game = room();
+    const b = battery(game);
+    game.projectiles.push(makeRound({ x: 0, z: 8.5 }, { x: 0, z: -1 }));
+    const events = step(game, 30);
+    expect(count(events, 'interceptorLaunched')).toBe(0);
+    expect(events.find((e) => e.type === 'enemyHit')).toMatchObject({ blocked: true });
+    expect(b.health.current).toBeCloseTo(LAUNCHER.health - RIFLE.damage * (1 - LAUNCHER.armor), 9);
+    expect(b.flashTimer).toBe(0);
+    expect(b.receiveHit({ kind: 'explosion', damage: 40, from: b.pos })).toEqual({ dealt: 40, blocked: false });
+    expect(b.flashTimer).toBeGreaterThan(0);
   });
 
   it('ignores presents outside its coverage', () => {
@@ -338,6 +354,17 @@ describe('IronDomeRunner', () => {
     if (runner.truck) kill(runner.game, runner.truck);
     run(runner, beat);
   }
+
+  it('lets slip that presents beat the armor, the first time a rifle round bounces off it', () => {
+    const runner = new IronDomeRunner(IRON_DOME);
+    run(runner, 1);
+    const target = runner.batteries[0]!;
+    const fireAtTarget = () => runner.game.projectiles.push(makeRound({ x: target.pos.x, z: target.pos.z + 3 }, { x: 0, z: -1 }));
+    fireAtTarget();
+    expect(texts(run(runner, 20))).toEqual(IRON_DOME.lines.armorHint);
+    fireAtTarget();
+    expect(texts(run(runner, 20))).toEqual([]);
+  });
 
   it('opens with the dome introducing itself, and phase 1 batteries in place', () => {
     const runner = new IronDomeRunner(IRON_DOME);

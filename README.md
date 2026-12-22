@@ -38,6 +38,8 @@ npm run perf       # builds, plays the two busiest fights on the real GPU and re
 
 The game opens on the title screen. **Start** plays Act 0 and then the slice. **Continue** restarts the furthest stage reached. Settings (music and sound-effect volume, screen shake) and progress are kept in the browser's `localStorage`. Esc, P, Start or the on-screen button pauses.
 
+Santa fights with a rifle (hold the left mouse button or RT, reload with R or B) and throws presents that explode (G or LT). Armor shrugs off the rifle, so the Iron Dome's batteries and radar truck need presents. The in-game Controls screen lists every binding.
+
 Browsers keep a page silent until it is clicked or a key is pressed, so the sound starts on the first press. A gamepad button does not count for this.
 
 ## Levels and sandboxes
@@ -49,7 +51,7 @@ For development, a query string skips the title and jumps straight to a stage or
 - `?sandbox=dummies`: the test yard with training dummies, for trying the weapons
 - `?sandbox=encounter`: the test yard with the EMP level's enemy squad (Tech Soldiers, a Shield Operator, a Drone)
 - `?sandbox=emp`: EMP devices: canisters to shoot next to a Shield Operator and a Drone, a relay to sabotage (E / X), and a jammer pylon in the far corner
-- `?sandbox=gallery`: every 3D model on a grid with its size and facing (`&filter=crate` narrows it down)
+- `?sandbox=gallery`: every 3D model on a grid with its size and facing (`&filter=crate` narrows it down, `&turn=90` turns every model, `&clip=Run&t=0.3` poses the animated ones)
 
 ## Layout
 

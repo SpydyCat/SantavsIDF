@@ -2,7 +2,8 @@ import { type Vec2, add, angleOf, clampLength, fromAngle, length, scale, sub } f
 import { type Box, moveCircle } from '../world/collision';
 import { Health } from './Health';
 import { type Hit, type HitOutcome, NO_EFFECT } from './hits';
-import { PresentLauncher } from './PresentLauncher';
+import { PresentSack } from './PresentSack';
+import { Rifle } from './Rifle';
 
 export const SANTA_TUNING = {
   radius: 0.45,
@@ -41,9 +42,12 @@ export class Santa {
   facing = 0;
   readonly radius = SANTA_TUNING.radius;
   readonly health = new Health(SANTA_TUNING.maxHealth);
-  readonly launcher = new PresentLauncher();
+  readonly rifle = new Rifle();
+  readonly presents = new PresentSack();
   /** True only on the step a dash started (for sound and effects). */
   justDashed = false;
+  /** True only on the step a reload finished. */
+  justReloaded = false;
 
   private dashTimer = 0;
   private invulnerableTimer = 0;
@@ -71,7 +75,7 @@ export class Santa {
     return this.invulnerableTimer > 0;
   }
 
-  /** Caught by an EMP pulse: the present launcher misfires until it wears off. */
+  /** Caught by an EMP pulse: the rifle and the presents misfire until it wears off. */
   get scrambled(): boolean {
     return this.scrambleTimer > 0;
   }
@@ -102,7 +106,8 @@ export class Santa {
     this.prevPos = this.pos;
     this.justDashed = false;
     this.tickTimers(dt);
-    this.launcher.update(dt);
+    this.justReloaded = this.rifle.update(dt);
+    this.presents.update(dt);
     if (!this.alive) {
       this.vel = { x: 0, z: 0 };
       return;

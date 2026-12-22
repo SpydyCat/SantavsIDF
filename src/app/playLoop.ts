@@ -221,6 +221,8 @@ function controlsFrom(frame: InputFrame, aim: Vec2 | null): PlayerControls {
     aim,
     dash: frame.pressed.has('dash'),
     firing: frame.firing,
+    throwPresent: frame.pressed.has('present'),
+    reload: frame.pressed.has('reload'),
     hook: frame.pressed.has('hook'),
     special: frame.pressed.has('special'),
     interact: frame.pressed.has('interact'),
@@ -247,6 +249,9 @@ function arenaDebug(
         invulnerable: santa.isInvulnerable,
         dashCooldown: santa.dashCooldownFraction,
         hp: santa.health.current,
+        rounds: santa.rifle.rounds,
+        reloading: santa.rifle.reloading,
+        presentReady: santa.presents.ready,
         scrambled: santa.scrambled,
         alive: santa.alive,
       };

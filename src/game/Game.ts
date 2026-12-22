@@ -7,7 +7,7 @@ import type { Device, DeviceKind, DeviceWorld } from '../entities/devices';
 import type { Bounds, Enemy, EnemyType, EnemyWorld } from '../entities/Enemy';
 import { type Hit, type HitOutcome, NO_EFFECT, type Team } from '../entities/hits';
 import { type Pickup, cookies } from '../entities/Pickup';
-import { type Explosive, PRESENT, type Projectile, makePresent } from '../entities/Projectile';
+import { type Explosive, PRESENT, type Projectile, makePresent, makeRound } from '../entities/Projectile';
 import { Santa, type SantaControls } from '../entities/Santa';
 import { explosionDamage } from '../systems/combat';
 import { EMP, EmpPulse } from '../systems/Emp';
@@ -22,7 +22,12 @@ import type { GameEvent } from './events';
 
 /** Everything the player asks for in one step. */
 export interface PlayerControls extends SantaControls {
+  /** The rifle's trigger is held. */
   firing: boolean;
+  /** Pressed this step: throw a present. */
+  throwPresent: boolean;
+  /** Pressed this step: reload the rifle early. */
+  reload: boolean;
   hook: boolean;
   special: boolean;
   /** Pressed this step: sabotage the relay in reach. */
@@ -129,11 +134,14 @@ export class Game {
 
     if (santa.alive) {
       const aim = controls.aim ?? fromAngle(santa.facing);
-      if (controls.firing && santa.launcher.trigger()) this.firePresent(aim);
+      if (controls.reload && santa.rifle.reload()) this.emit({ type: 'reloadStarted' });
+      if (controls.firing && santa.rifle.trigger()) this.fireRound(aim);
+      if (controls.throwPresent && santa.presents.trigger()) this.throwPresent(aim);
       if (controls.hook && this.hook.fire(santa.pos, aim)) this.emit({ type: 'hookFired' });
       if (controls.special) this.trySilentNight(screen);
       if (controls.interact) this.tryInteract();
     }
+    if (santa.alive && santa.justReloaded) this.emit({ type: 'reloadFinished' });
     this.hook.update(dt, this);
 
     this.nav.update(santa.pos);
@@ -254,17 +262,42 @@ export class Game {
     }
   }
 
-  private firePresent(aim: Vec2): void {
+  /** One round from the rifle. The last round of the magazine starts the reload. */
+  private fireRound(aim: Vec2): void {
     const santa = this.santa;
-    // A scrambled launcher sprays, and some presents never make it out.
+    this.shoot(aim, 'roundJammed', (dir, muzzle) => {
+      this.emit({ type: 'shotFired', pos: muzzle, dir });
+      // Pressed against a wall or the Dome's shell: the round stops there.
+      const stopped =
+        raycastBoxes(santa.pos, muzzle, this.solids, (b) => b.blocksShots) !== null || firstRingHit(santa.pos, muzzle, this.barriers) !== null;
+      if (!stopped) this.projectiles.push(makeRound(muzzle, dir));
+    });
+    if (santa.rifle.reloading) this.emit({ type: 'reloadStarted' });
+  }
+
+  private throwPresent(aim: Vec2): void {
+    this.shoot(aim, 'presentFizzled', (dir, muzzle) => this.launchPresent(dir, muzzle));
+  }
+
+  /**
+   * Calls `release` with the direction and muzzle point of a shot. Scrambled by an EMP,
+   * Santa's weapons spray, and some shots never make it out: `misfire` is reported instead.
+   */
+  private shoot(aim: Vec2, misfire: 'roundJammed' | 'presentFizzled', release: (dir: Vec2, muzzle: Vec2) => void): void {
+    const santa = this.santa;
     const dir = santa.scrambled ? rotate(aim, range(this.rng, -EMP.santaSpread, EMP.santaSpread)) : aim;
     const muzzle = add(santa.pos, scale(dir, santa.radius + 0.15));
-    this.emit({ type: 'presentFired', pos: muzzle });
     if (santa.scrambled && this.rng() < EMP.santaFizzleChance) {
-      this.emit({ type: 'presentFizzled', pos: muzzle });
+      this.emit({ type: misfire, pos: muzzle });
       return;
     }
-    // Hugging a wall and firing into it: the present bursts against the wall.
+    release(dir, muzzle);
+  }
+
+  private launchPresent(dir: Vec2, muzzle: Vec2): void {
+    const santa = this.santa;
+    this.emit({ type: 'presentFired', pos: muzzle });
+    // Hugging a wall and throwing into it: the present bursts against the wall.
     const blocked = raycastBoxes(santa.pos, muzzle, this.solids, (b) => b.blocksShots);
     if (blocked) {
       this.explode(add(blocked.point, scale(blocked.normal, 0.05)), PRESENT.explosion, 'santa');

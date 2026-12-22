@@ -60,6 +60,7 @@ export const ACT_0: readonly StoryBeat[] = [
     style: 'narration',
     lines: [
       'The presents still have to be delivered. But anything that takes off from here gets shot down.',
+      'A rifle lies in the sand by the sleigh, dropped by the patrol that came to photograph the wreck. It arrived here as military aid. Santa decides to give it back, one round at a time.',
       'So before Santa can fly again, the sky has to be made safe. One layer at a time, starting with the radar.',
     ],
   },

@@ -97,7 +97,7 @@ export const menusKeyboard = {
     await choose(page, 'Controls');
     await waitMenu(page, 'controls');
     const rows = await page.locator('.controls-table tr').count();
-    assert(rows >= 9, `the controls table looks short (${rows} rows)`);
+    assert(rows >= 10, `the controls table looks short (${rows} rows)`);
     await shot('menu-controls');
     await page.keyboard.press('Escape');
     await waitMenu(page, 'title');

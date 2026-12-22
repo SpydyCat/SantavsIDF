@@ -11,10 +11,10 @@ export const DOME = {
   gapHalfWidth: 0.42,
   /** Radians per second the shell's gap turns. */
   gapSpeed: 0.22,
-  /** Overload added by one present explosion inside the shell. */
-  overloadPerExplosion: 0.024,
-  /** Seconds without an explosion inside before the overload starts to drain... */
-  drainDelay: 1.5,
+  /** Overload added by one present explosion inside the shell: eight of them crack it. */
+  overloadPerExplosion: 0.13,
+  /** Seconds without an explosion inside before the overload starts to drain (longer than the present cooldown)... */
+  drainDelay: 3,
   /** ...at this much per second. */
   drainRate: 0.03,
   /** Seconds on screen between bullet rings. */

@@ -22,6 +22,14 @@ const BOSS_PARTS: ReadonlySet<EnemyType> = new Set<EnemyType>(['launcherBattery'
 /** The sounds one game or mission event makes. PA lines chime when they show, not here. */
 export function soundsFor(event: PlayEvent): SoundCue[] {
   switch (event.type) {
+    case 'shotFired':
+      return [{ id: 'santaRifle', pos: event.pos }];
+    case 'roundJammed':
+      return [{ id: 'jam', pos: event.pos }];
+    case 'reloadStarted':
+      return [{ id: 'magOut' }];
+    case 'reloadFinished':
+      return [{ id: 'magIn' }];
     case 'presentFired':
       return [{ id: 'throw', pos: event.pos }];
     case 'presentFizzled':

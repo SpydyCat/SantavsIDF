@@ -1,4 +1,4 @@
-import { ConeGeometry, GridHelper, Mesh, Vector3 } from 'three';
+import { type AnimationClip, AnimationMixer, ConeGeometry, GridHelper, Mesh, type Object3D, Vector3 } from 'three';
 import { ALL_MODEL_KEYS } from '../assets/manifest';
 import type { Engine } from '../app/Engine';
 import { runAnimationLoop } from '../core/Loop';
@@ -22,6 +22,9 @@ export function startGallery(engine: Engine): void {
   const keys = ALL_MODEL_KEYS.filter((k) => k.toLowerCase().includes(filter));
   // ?turn=90 turns every model by that many degrees, to check its sides.
   const turn = (Number(params.get('turn')) || 0) * (Math.PI / 180);
+  // ?clip=Run_Shoot&t=0.3 poses animated models at that moment of the clip whose name ends with it.
+  const clipName = params.get('clip');
+  const clipTime = Number(params.get('t')) || 0;
   const columns = Math.min(COLUMNS, keys.length);
   const rows = Math.ceil(keys.length / columns);
   const width = columns * SPACING;
@@ -38,6 +41,8 @@ export function startGallery(engine: Engine): void {
     // Unique materials so dressing Santa doesn't recolour the shared template.
     const model = assets.instance(key, { uniqueMaterials: true });
     if (key === 'santa') dressAsSanta(model);
+    const clip = clipName ? assets.clips(key).find((c) => c.name.endsWith(clipName)) : undefined;
+    if (clip) poseAt(model, clip, clipTime);
     model.position.set(x, 0, z);
     model.rotation.y = turn;
     stage.scene.add(model);
@@ -74,4 +79,11 @@ export function startGallery(engine: Engine): void {
     debug.steps++;
     debug.ready = true;
   });
+}
+
+/** Holds `model` still at `time` seconds into `clip`. */
+function poseAt(model: Object3D, clip: AnimationClip, time: number): void {
+  const mixer = new AnimationMixer(model);
+  mixer.clipAction(clip).play();
+  mixer.setTime(time);
 }

@@ -19,6 +19,9 @@ const ROUTE = [
 const PLANT = { x: 0, z: -47 };
 /** Enemies closer than this get shot at. */
 const ENGAGE_RANGE = 11;
+/** Presents go to enemies in this band: not so close that the blast is wasted, not past their 13.5-unit flight. */
+const PRESENT_MIN_RANGE = 2.5;
+const PRESENT_MAX_RANGE = 10;
 const RUN_TIMEOUT = 360_000;
 
 export const levelRun = {
@@ -111,7 +114,7 @@ export const levelRun = {
     assert(lines.length >= 8, `expected the PA to follow the objectives, got ${lines.length} lines`);
     const audio = await page.evaluate(() => ({ state: window.__audio.state(), counts: window.__audio.counts() }));
     assert(audio.state === 'running', `the sound effects should be playing, state ${audio.state}`);
-    const heard = ['throw', 'presentPop', 'enemyHit', 'enemyKilled', 'windup', 'rifle', 'emp', 'sabotage', 'paChime', 'empDetonated', 'levelComplete'];
+    const heard = ['santaRifle', 'magOut', 'magIn', 'throw', 'presentPop', 'enemyHit', 'enemyKilled', 'windup', 'rifle', 'emp', 'sabotage', 'paChime', 'empDetonated', 'levelComplete'];
     const unheard = heard.filter((id) => !(audio.counts[id] > 0));
     assert(unheard.length === 0, `sounds never played: ${unheard.join(', ')}`);
     const bells = (audio.counts.rudolphBell ?? 0) - (soundsBefore.rudolphBell ?? 0);
@@ -184,12 +187,13 @@ function goalFor(state, leg) {
   return { name: step, ...PLANT, interact: step === 'detonate' };
 }
 
-/** Shoots the nearest enemy in range, hooks shield operators, and uses Silent Night on a crowd. */
+/** Shoots the nearest enemy in range, throws presents, hooks shield operators, and uses Silent Night on a crowd. */
 async function fight(page, pilot, state) {
   const target = nearestThreat(state);
   await pilot.fire(!!target);
   if (!target) return;
   await pilot.aim(target.x, target.z);
+  if (state.santa.presentReady && target.distance > PRESENT_MIN_RANGE && target.distance < PRESENT_MAX_RANGE) await pilot.throwPresent();
   if (target.type === 'shieldOperator' && target.distance < 8.5 && state.hook === 'ready') {
     await page.mouse.down({ button: 'right' });
     await page.mouse.up({ button: 'right' });

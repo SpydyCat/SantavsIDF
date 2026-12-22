@@ -6,6 +6,8 @@ import type { Projectile } from './Projectile';
 export const LAUNCHER = {
   radius: 1.3,
   health: 200,
+  /** Rifle rounds spark off the pods: presents are the answer to armor. */
+  armor: 0.8,
   screenHeight: 1.3,
   turnRate: 1.5,
   /** Presents flying inside this ring can be intercepted... */
@@ -58,6 +60,7 @@ export class LauncherBattery extends Enemy {
     this.facing = facing;
     this.immovable = true;
     this.resistsHookStun = true;
+    this.armor = LAUNCHER.armor;
     this.alerted = true;
     this.dropChance = 0;
     this.screenHeight = LAUNCHER.screenHeight;

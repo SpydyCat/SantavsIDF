@@ -7,8 +7,10 @@ import type { Settings } from './save';
 const CONTROLS: readonly [action: string, keyboardMouse: string, gamepad: string][] = [
   ['Move', 'WASD / arrow keys', 'Left stick'],
   ['Aim', 'Mouse', 'Right stick'],
-  ['Throw presents (hold)', 'Left mouse button', 'RT'],
-  ['Candy-cane hook', 'Right mouse button', 'RB / LT'],
+  ['Shoot the rifle (hold)', 'Left mouse button', 'RT'],
+  ['Reload', 'R', 'B'],
+  ['Throw a present (explodes)', 'G', 'LT'],
+  ['Candy-cane hook', 'Right mouse button', 'RB'],
   ['Sleigh-bell dash', 'Space / Left Shift', 'A / LB'],
   ['Silent Night (full spirit)', 'Q', 'Y'],
   ['Interact', 'E', 'X'],
