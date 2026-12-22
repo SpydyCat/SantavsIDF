@@ -17,8 +17,8 @@ export interface ModelSpec {
 }
 
 export const MODELS = {
-  // Santa: "Santa Claus" by J-Toastie, CC-BY 3.0 (Poly Pizza).
-  santa: { path: 'Models/santa/santa-claus.glb', fit: 'height', size: 1.95 },
+  // Santa: Quaternius' "King", CC0 (Poly Pizza), dressed as Santa at runtime (src/render/views/santaCostume.ts).
+  santa: { path: 'Models/quaternius/king.glb', fit: 'height', size: 1.95 },
 
   // Kenney Holiday Kit, CC0.
   presentA: { path: 'Models/kenney-holiday/present-a-cube.glb', fit: 'max', size: 0.46 },

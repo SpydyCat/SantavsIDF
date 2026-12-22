@@ -8,7 +8,7 @@ Art the game wants but that could not be found under an acceptable license (CC0 
 
 | Need | Where it's used | Current stand-in | What would be ideal |
 | ----- | ----- | ----- | ----- |
-| **Santa with combat clips** | Santa, the whole game | "Santa Claus" by J-Toastie (CC-BY). It only has Idle, Walk, Sprint, Jump and Grounded clips, so throwing, getting hit and dying are faked in code. | Same Santa (or a matching one) with throw/shoot, hit-react and death clips. |
+| **Santa model** | Santa, the whole game | Quaternius' "King" (CC0), repainted as Santa in code, with a hat, beard and belly built from simple shapes (`src/render/views/santaCostume.ts`). It has idle, walk, run and death clips; throwing and getting hit are still shown in code (the present in his hand, a red flash). | A purpose-made Santa with classic proportions, a sack, and throw, hit-react and death clips. |
 | **Rudolph** | Act 0 crash, Rudolph memory scenes, endings | Not in the game yet. Kenney Holiday Kit has a toy-style static reindeer (CC0) that could stand in. | A reindeer with a red nose, ideally with idle/walk clips, in a style that matches Santa. |
 | **More soldier variety** | Every IDF grunt (Design Doc §8: comic grunts with varied designs) | All Tech Soldiers share Quaternius' "Character Soldier" (CC0); Shield Operators use Quaternius' "SWAT" (CC0), tinted navy. | Several distinct comic-grunt designs per role, with idle/run/aim/death clips. |
 

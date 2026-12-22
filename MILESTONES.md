@@ -284,3 +284,28 @@ The simulation is 2D on the ground plane (x, z) and Three.js draws it in 3D. Gam
 - **Full playthrough.** The `campaign` smoke scenario plays title, Start, all 7 Act 0 cards (with one Rudolph bell), the EMP level, Continue, THE IRON DOME and the end of the slice, then returns to the title, which offers Continue. The level and boss runs count their sounds from their own start, so they pass both on their own and inside the campaign.
 - **Docs.** The README has `npm run perf`, a known-issues list and a new status. CLAUDE.md describes the tests.
 - **Deploy.** Not done. Waiting for the user's go-ahead.
+
+## M12: Santa model rework (playtest feedback)
+
+Playtest feedback (2026-12-21): Santa "feels like a mobile game"; his head is far bigger than his body. The J-Toastie model is a chibi with floating hands and feet and no arm or leg bones, so its proportions cannot be fixed in code.
+
+**How:**
+
+- **A new base.** Quaternius' "King" (CC0, Poly Pizza): an adult build with a full humanoid rig and 24 clips (idle, walk, run, death, hit reactions, punches and more). Its flat colors are easy to repaint.
+- **The costume, in code.** `src/render/views/santaCostume.ts` repaints the King part by part: red coat and trousers, white fur trim, black boots. It hides the crown and attaches pieces to bones, so they move with the animation: a red stocking cap with a fur brim and pompom on the head, a full white beard and moustache, and a round belly with a black belt and gold buckle on the abdomen.
+- **Animation.** Walk and run play at the speed their feet actually cover, measured from the clips, so the feet do not slide. Death uses the King's Death clip instead of a tip-over in code.
+- **Checks.** Gallery close-ups from the front and the side, in-play close-ups idle, walking and going down, then the full `npm run check`.
+
+- [x] Santa rebuilt on an adult, fully rigged model with normal head-to-body proportions
+- [x] Classic Santa look: red coat and hat, white fur and beard, black belt and boots, round belly
+- [x] Walk and run synced to Santa's speed; a real death animation
+- [x] The held present sits in Santa's hand
+- [x] Old model removed; Credits.txt and ART_NEEDED.md updated
+
+**Built:**
+
+- **Proportions.** Santa is now about 1.95 tall without his hat, a little taller than the soldiers (1.8 and 1.9), with an adult head-to-body ratio. With the hat he is about 2.15, under the 2.5 the camera-shake test already covers.
+- **Costume.** Everything is drawn from the King's own meshes plus eight small low-poly shapes with faceted normals, so it matches the Quaternius style. The hat is sized against the head (0.32 across the brim for a head about 0.25 wide) and sits high enough that the eyes and nose show between the brim and the moustache from the game camera. The gallery dresses Santa too, and `?sandbox=gallery&turn=90` turns every model to check its side.
+- **Animation.** The walk and run clips were measured in Node by playing them on the fitted model and tracking a planted foot: 1.4 and 3.2 units a second. At Santa's top speed of 6.5 the run plays at about 2x, about five steps a second. The walk-to-run switch moved from 4.2 to 2.1, the geometric mean of the two clip speeds, so the walk never plays at 3x.
+- **An old bug.** The previous model's hand bone (`Hand.R`) never matched, because three.js strips `.` from glTF names, so the held present sat at Santa's feet. Bones and clips are now looked up strictly: a missing one throws, and the smoke tests fail on it.
+- **Checks.** `npm run check`: 248 tests and all 16 smoke scenarios pass. Screenshots inspected: gallery front and side, the test yard, the encounter, the level start and THE IRON DOME, plus close-ups idle, walking and going down. `npm run perf`: no missed refreshes in any scene; at most 234 draw calls and 85,000 triangles a frame (M11: 222 and 76,000).

@@ -22,13 +22,12 @@ Minor Contributions:
 Art Contributions: (given under CC-0 and CC-BY)
 
 CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/):
-"Santa Claus" by J-Toastie, via Poly Pizza: https://poly.pizza/m/WQP3xjYjPy
 "Drone" by NateGazzard, via Poly Pizza: https://poly.pizza/m/DNbUoMtG3H
 "Missile Turret" by Zsky, via Poly Pizza: https://poly.pizza/m/RqnAj5N9fL
 "M939 Truck" by J-Toastie, via Poly Pizza: https://poly.pizza/m/y8lBpvMlim
 
 CC0 (public domain, credited with thanks):
 Kenney (www.kenney.nl): Holiday Kit, Food Kit
-Quaternius (quaternius.com), via Poly Pizza: Crate (3 models), Metal Fence, Barrier Single, Barrier Large, Container Green, Container Small, Character Soldier, SWAT, Battery, Roof Antenna, Roof Radar, Bell, Guard Tower, Sack Trench Small, Computer Large, Geodesic Dome
+Quaternius (quaternius.com), via Poly Pizza: Crate (3 models), Metal Fence, Barrier Single, Barrier Large, Container Green, Container Small, Character Soldier, SWAT, Battery, Roof Antenna, Roof Radar, Bell, Guard Tower, Sack Trench Small, Computer Large, Geodesic Dome, King
 Kenney (www.kenney.nl), via Poly Pizza: Wireless Machine, Satellite Dish
 CreativeTrio (creativetrio.art), via Poly Pizza: Police Shield (lettering removed)

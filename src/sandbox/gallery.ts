@@ -4,6 +4,7 @@ import type { Engine } from '../app/Engine';
 import { runAnimationLoop } from '../core/Loop';
 import { type BaseDebugHook, installDebugHook } from '../debug';
 import { toonMaterial } from '../render/toon';
+import { dressAsSanta } from '../render/views/santaCostume';
 
 const COLUMNS = 6;
 const SPACING = 3.2;
@@ -15,9 +16,12 @@ const SPACING = 3.2;
  */
 export function startGallery(engine: Engine): void {
   const { stage, rig, renderer, assets, uiRoot } = engine;
+  const params = new URLSearchParams(window.location.search);
   // ?filter=blaster shows only models whose key contains "blaster".
-  const filter = new URLSearchParams(window.location.search).get('filter')?.toLowerCase() ?? '';
+  const filter = params.get('filter')?.toLowerCase() ?? '';
   const keys = ALL_MODEL_KEYS.filter((k) => k.toLowerCase().includes(filter));
+  // ?turn=90 turns every model by that many degrees, to check its sides.
+  const turn = (Number(params.get('turn')) || 0) * (Math.PI / 180);
   const columns = Math.min(COLUMNS, keys.length);
   const rows = Math.ceil(keys.length / columns);
   const width = columns * SPACING;
@@ -31,8 +35,11 @@ export function startGallery(engine: Engine): void {
   keys.forEach((key, i) => {
     const x = (i % columns) * SPACING - width / 2 + SPACING / 2;
     const z = Math.floor(i / columns) * SPACING - depth / 2 + SPACING / 2;
-    const model = assets.instance(key);
+    // Unique materials so dressing Santa doesn't recolour the shared template.
+    const model = assets.instance(key, { uniqueMaterials: true });
+    if (key === 'santa') dressAsSanta(model);
     model.position.set(x, 0, z);
+    model.rotation.y = turn;
     stage.scene.add(model);
 
     const arrow = new Mesh(new ConeGeometry(0.12, 0.4, 10), arrowMaterial);

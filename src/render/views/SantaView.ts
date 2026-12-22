@@ -4,45 +4,49 @@ import { dot, fromAngle, length, lerpVec, scale } from '../../core/math';
 import type { Santa } from '../../entities/Santa';
 import { Animator } from '../Animator';
 import { ScrambleSparks } from './ScrambleSparks';
+import { dressAsSanta, requireBone } from './santaCostume';
 
-/** Clip names in "Santa Claus" by J-Toastie. */
+/** Clip names in Quaternius' "King". */
 const CLIP = {
-  idle: 'Armature|Idle',
-  walk: 'Armature|Walk',
-  sprint: 'Armature|Sprint',
+  idle: 'CharacterArmature|Idle',
+  walk: 'CharacterArmature|Walk',
+  sprint: 'CharacterArmature|Run',
+  death: 'CharacterArmature|Death',
 } as const;
 
-/** Speeds (world units/s) at which the walk and sprint clips look right at timeScale 1. Tuned by eye. */
-const WALK_CLIP_SPEED = 2.6;
-const SPRINT_CLIP_SPEED = 6.0;
-const SPRINT_ABOVE = 4.2;
+/** Ground speeds (world units/s) of the walk and run clips at timeScale 1: how fast a planted foot slides back. */
+const WALK_CLIP_SPEED = 1.4;
+const SPRINT_CLIP_SPEED = 3.2;
+/** Where both clips are equally far from their natural speed (the geometric mean). */
+const SPRINT_ABOVE = 2.1;
 const HURT_FLASH = 0.15;
 const THROW_HIDE = 0.1;
-const DEATH_FALL = 0.45;
 
-/** Santa's model, animation, held present, hurt flash and death fall. Faces +Z at rotation.y = 0. */
+/** Santa's model, animation, held present, hurt flash and death. Faces +Z at rotation.y = 0. */
 export class SantaView {
   readonly root = new Group();
   private readonly model: Object3D;
   private readonly animator: Animator;
-  private readonly handR: Object3D | null;
+  private readonly handR: Object3D;
   private readonly heldPresent: Object3D;
   private readonly materials: MeshToonMaterial[] = [];
   private readonly sparks = new ScrambleSparks(0.55, 0.3, 1.8);
   private readonly handWorld = new Vector3();
   private hurtTimer = 0;
   private throwTimer = 0;
-  private deathTimer = 0;
 
   constructor(assets: AssetLibrary) {
     this.model = assets.instance('santa', { uniqueMaterials: true });
+    dressAsSanta(this.model);
     this.model.traverse((o) => {
       if (o instanceof Mesh) this.materials.push(...(Array.isArray(o.material) ? o.material : [o.material]));
     });
     this.root.add(this.model);
     this.animator = new Animator(this.model, assets.clips('santa'));
+    // Animator ignores unknown names, which would leave Santa frozen without an error.
+    for (const name of Object.values(CLIP)) if (!this.animator.has(name)) throw new Error(`Santa model has no clip "${name}"`);
     this.animator.play(CLIP.idle);
-    this.handR = this.model.getObjectByName('Hand.R') ?? null;
+    this.handR = requireBone(this.model, 'WristR');
 
     this.heldPresent = assets.instance('presentA');
     this.heldPresent.scale.setScalar(0.75);
@@ -65,13 +69,14 @@ export class SantaView {
     this.sparks.update(santa.alive && santa.scrambled, time);
 
     if (!santa.alive) {
-      this.deathTimer = Math.min(DEATH_FALL, this.deathTimer + dt);
-      this.model.rotation.x = (-Math.PI / 2) * (this.deathTimer / DEATH_FALL);
+      this.animator.playOnce(CLIP.death);
+      this.animator.update(dt);
+      this.model.rotation.x = 0;
+      this.model.visible = true;
       this.heldPresent.visible = false;
       this.setFlash(0);
       return;
     }
-    this.deathTimer = 0;
     this.model.rotation.x = santa.isDashing ? 0.3 : 0;
 
     this.chooseAnimation(santa);
@@ -105,7 +110,6 @@ export class SantaView {
   private placeHeldPresent(dt: number): void {
     this.throwTimer = Math.max(0, this.throwTimer - dt);
     this.heldPresent.visible = this.throwTimer <= 0;
-    if (!this.handR) return;
     this.root.updateMatrixWorld(true);
     this.handR.getWorldPosition(this.handWorld);
     this.root.worldToLocal(this.handWorld);
