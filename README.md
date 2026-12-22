@@ -4,7 +4,7 @@ A 3/4 top-down action shooter and political satire. Santa's sleigh is shot down 
 
 See [Design_Doc.md](Design_Doc.md) for the full design and [MILESTONES.md](MILESTONES.md) for the build plan and progress.
 
-**Status:** the vertical slice is complete. It plays from start to finish: title screen, Act 0, the **EMP** level, **THE IRON DOME** boss, then the end-of-slice screen, with synthesized sound effects, screen shake and hit-stop. It holds 60 fps on a desktop GPU. Next is a human playtest of the balance (see Known issues and MILESTONES.md).
+**Status:** the vertical slice is complete. It plays from start to finish: title screen, Act 0, the **EMP** level, **THE IRON DOME** boss, then the end-of-slice screen, with synthesized sound effects, screen shake and hit-stop. It holds 60 fps on a desktop GPU. Next, the game becomes a hardcore tactical shooter: body zones, bleeding and armor, drones that flush Santa out of cover, hold-to-aim scopes, a tutorial at the crash site and a gunsmith (MILESTONES.md, M15 to M21).
 
 ## Tech
 

@@ -1,6 +1,6 @@
 # **Santa VS the IDF: Game Design Document**
 
-*Version 0.3 (revised). Status: pre-production. Levels and bosses pending the soundtrack and boss lists.*
+*Version 0.4 (2026-12-21: hardcore tactical direction). Status: vertical slice built; moving to a hardcore tactical style (MILESTONES.md, M15–M21). Levels and bosses pending the soundtrack and boss lists.*
 
 ## **1\. High Concept**
 
@@ -8,7 +8,7 @@ Santa’s sleigh is shot down by the IDF while delivering presents to the Gaza S
 
 The game is political satire: an absurd, warm, dark-humored story about a cartoon figure of peace and generosity forced into a war because a military is blocking a delivery to civilians. The target is state power, military policy, and the machinery that sustains it.
 
-**Genre:** 3/4 top-down action shooter / brawler with boss fights.  
+**Genre:** 3/4 top-down hardcore tactical shooter with boss fights. Santa dies fast, and so does everyone else.  
  **Platforms (proposed):** TypeScript, released as a public GitHub repository.  
  **Players:** Single player campaign, 5 hours at most. No co-op.  
  **Rating target (proposed):** Mature. Lethal but stylized violence, dark satirical tone, no realistic gore.
@@ -17,7 +17,7 @@ The game is political satire: an absurd, warm, dark-humored story about a cartoo
 
 1. **Community-built content.** Raven Vector’s videos, Discord and comment section supply the levels, bosses and jokes. We build the game; the community does the heavy lifting on creative decisions.  
 2. **Satire with a point.** Funny and sad at once. The humor punches at power.  
-3. **Fair, readable combat.** Dense levels mean no cheap off-screen hits. Every hit the player takes is one they could have seen coming.  
+3. **Fair, readable combat.** Dense levels mean no cheap off-screen hits. Every hit the player takes is one they could have seen coming. Hits are deadly, so the warning matters more, not less.  
 4. **Grief under the jokes.** Rudolph’s death is the emotional spine. The tone can be silly, but the loss is never played as a pure joke.
 
 ## **3\. Story Premise**
@@ -38,16 +38,18 @@ The game is political satire: an absurd, warm, dark-humored story about a cartoo
 
 * 3/4 top-down camera, fixed angle, slight zoom variance per level.  
 * Twin-stick style movement and aim (mouse and keyboard supported).  
+* Hold to aim (right mouse / LT): the camera pushes toward the cursor, further with a bigger scope; Santa slows and his spread tightens.  
 * Gamepad is a first-class input.
 
 ### **4.2 Santa’s Moveset (draft)**
 
-* **Primary weapon:** a rifle, picked up at the crash site. Full-auto, 30-round magazine, reloads. Bad adults get lead.  
-* **Presents:** wrapped presents are thrown on a short cooldown and explode on contact. Armored targets shrug off the rifle, so presents are the answer to armor.  
-* **Secondary:** candy-cane hook (grapple and pull, breaks shields).  
-* **Dash:** sleigh-bell dash with brief invulnerability.  
+* **Primary weapon:** a rifle, picked up at the crash site and rebuilt at the workshop into whatever Santa wants (§4.7). Bad adults get lead.  
+* **Presents (G / LB):** wrapped presents are thrown on a short cooldown and explode on contact. Armored targets shrug off the rifle, so presents are the answer to armor.  
+* **Secondary (F / RB):** candy-cane hook (grapple and pull, breaks shields).  
+* **Dash:** sleigh-bell dash, a burst of speed: the way out of a bomb’s circle. No invulnerability: jolliness doesn’t stop a bullet.  
 * **Special:** Christmas Spirit meter fills from combat and from collecting Rudolph’s memory items; spends on a screen-clearing “Silent Night” move that stuns enemies.  
-* **Utility:** cookies and milk as health pickups.
+* **First aid (H / d-pad down):** field dressings stop bleeding and ease limb wounds.  
+* **Utility:** cookies and milk restore blood.
 
 ### **4.3 Lethal Santa**
 
@@ -66,8 +68,34 @@ The player must never be hit by an off-screen enemy. Concretely:
 ### **4.5 Progression**
 
 * Hub: the crash site, expanding as Santa gains allies.  
-* Upgrades through a workshop bench (elf-made gadgets scavenged or sent in).  
+* The workshop bench, between missions: the gunsmith (§4.7) and armor for each body part (§4.6). Everything is paid for in Aid: the US military aid that bought the gear Santa takes off the IDF.  
 * Rudolph memory items: optional collectibles that unlock short story scenes.
+
+### **4.6 Wounds and Armor**
+
+Everyone made of flesh, Santa included, follows the same rules.
+
+* **Shots are not laser-straight.** Spread and recoil send rounds high or low, over a target or into the dirt. With the mouse, the crosshair picks the height to aim at; the gamepad aims at center mass.  
+* **Body zones:**  
+  * Head: a round that gets through always kills.  
+  * Chest: usually kills.  
+  * Stomach: never kills the first time. Two or three can ruin Christmas.  
+  * Arms: bleeding, a shaky aim and slow reloads.  
+  * Legs: bleeding, a limp and a shorter dash.  
+* **Bleeding** drains blood until a field dressing stops it.  
+* **Armor** is worn per body part. It stops a round whose penetration is below its rating, and a stopped round still bruises. Santa buys his at the workshop; IDF soldiers wear helmets and plates.  
+* **Cover stops bullets.** Only drones fly over it, so hiding never works for long.  
+* **Machines** (drones, launchers, vehicles, the Dome) have no body zones: health and armor only.  
+* **Wounds are shown, not gory:** hit puffs, a limp, a shaking aim and a body diagram on the HUD.
+
+### **4.7 The Gunsmith**
+
+After the tutorial, Santa can build his gun into whatever he wants. Every part changes the numbers, so balance is built in without stopping creativity. A fully automatic .50 with a top-loaded magazine and a 2.5-inch barrel is possible; it just doesn’t work very well.
+
+* **Slots:** caliber, action (semi, burst, full auto), barrel length (anything from 2.5 to 30 inches), magazine position (front, grip, top, bullpup), magazine size, stock, optic, muzzle device and foregrip.  
+* **One hard rule:** a gun without a stock cannot be bullpup.  
+* **What the parts change:** muzzle velocity, penetration, recoil, spread, aim-in time, walking speed, fire rate, capacity, reload time and noise (gunfire alerts enemies).  
+* **Look:** every part is drawn in code from simple shapes, so any combination fits together.
 
 ## **5\. Level and Boss Pipeline (Community-Driven)**
 
@@ -172,6 +200,8 @@ All levels and boss fights come from one of three places:
 | Topic | Decision |
 | ----- | ----- |
 | Violence | Santa goes fully lethal after Rudolph’s death |
+| Style | Hardcore tactical shooter (2026-12-21): Santa dies fast; body zones, bleeding and armor for everyone |
+| Weapons | A gunsmith after the tutorial: any build, balanced by its numbers; no bullpup without a stock |
 | Humor | Absurd and silly on the surface; the body count is not hidden |
 | Leaders | Satirical versions of real public figures and the offices they hold |
 | Mode | Single player, no co-op |

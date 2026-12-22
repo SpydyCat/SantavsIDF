@@ -28,7 +28,10 @@
 \- Final boss (\[MECHA\_PREMIER\]) ends with a spare-or-kill choice.  
   \- Spare → good ending (Holly and Jolly)  
   \- Kill → bad ending (VR prison)  
-\- Rudolph memory items are optional collectibles that unlock short story scenes.
+\- Rudolph memory items are optional collectibles that unlock short story scenes.  
+\- Hardcore tactical shooter (decided 2026-12-21): Santa dies fast. Body zones for everyone made of flesh (a headshot that gets through kills, a chest shot usually does, the stomach after 2–3 hits; arms and legs bleed and debuff), armor per body part, no invulnerability. Every lethal attack is still telegraphed by an enemy on screen.  
+\- Cover stops bullets; only drones fly over it.  
+\- Gunsmith after the tutorial: any build, balanced by its numbers. A gun without a stock cannot be bullpup.
 
 \#\# Tech Stack (decided 2026-12-21)
 

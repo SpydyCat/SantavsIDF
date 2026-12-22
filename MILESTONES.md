@@ -445,3 +445,275 @@ Playtest feedback (2026-12-21): "make the levels more dense." Decision: more cov
   | Test-cheat health a run | 48 | 44–165 |
 
   A person using the new cover should take much less.
+
+## Direction change: a hardcore tactical shooter (2026-12-21)
+
+Playtest feedback (2026-12-21): "lets move the games style from an easy mobile game to a hardcore tactical shooter, drones are the one thing that can fly over cover, so hiding doesnt work for long, Santa may be jolly, but jollyness doesn't stop a bullet. Santa should die fast." After the first mission, which is a new tutorial, Santa can build his gun however he likes:
+- barrel length;
+- magazine position (bullpup, front, top, grip);
+- scopes, muzzle devices, foregrips and the like.
+
+"A fully automatic 50. caliber top loaded gun with a 2.5 inch barrel is possible, but probably wont work very well, so balancing is built in without stopping creativity." A weapon without a stock cannot be bullpup.
+
+Answers to the follow-up questions:
+- **Lethality.** Everyone has body zones, and shots do not always fly straight: they can go high or low.
+  - A headshot always kills, and a chest shot usually kills.
+  - A stomach hit is not lethal the first time, but two or three can be.
+  - Arm and leg hits bring heavy debuffs and bleeding.
+  - Santa can buy armor for each body part. Enemies follow the same rules.
+- **Tutorial.** A new short mission at the crash site, between Act 0 and EMP. It teaches moving, shooting, reloading, cover, drones flushing Santa out, presents, the hook, the dash and Silent Night. The gunsmith opens when it ends.
+- **Scopes.** Hold to aim on the right mouse button or LT. The camera pushes toward the cursor, further with a bigger scope; Santa slows and his spread tightens. The hook moves to F / RB and presents to G / LB.
+- **Gun look.** Parts are built in code from simple shapes, so barrel length and part placement can vary freely.
+
+**Decisions I made to fill the gaps.** Each one can be changed; they are written into the Design Doc too.
+
+1. **Cover still stops every bullet.** Santa ducks behind low cover by himself, as now. Only drones get over it, which is what makes hiding temporary.
+2. **Vertical aim.** With the mouse, the crosshair picks the height: point at a head to aim at the head. The gamepad aims at center mass. Spread and recoil then decide where the round really goes, and it can fly over or hit the dirt.
+3. **Armor** stops a round when its rating is above the round's penetration. When the two are equal, it stops it half the time. A stopped round still bruises: some blood loss and a flinch. A headshot that gets through always kills, so helmets matter on both sides.
+4. **Bleeding and first aid.** Santa carries field dressings (H / d-pad down). Applying one takes two seconds without shooting; it stops the bleeding and eases the limb debuffs. Cookies and milk restore blood. Santa starts the tutorial wounded from the crash, which is how first aid is taught.
+5. **No invulnerability.** None after a hit and none during a dash. The dash stays as a burst of speed, the way out of a bomb's circle.
+6. **Currency: Aid.** The US military aid that paid for the IDF's gear. Kills and objectives pay out, and the workshop prices parts in millions.
+7. **The workshop** (gunsmith and armor) opens between missions, from the end of the tutorial on. A part is bought once and swapped freely after that.
+8. **Machines** (drones, launcher batteries, the radar truck, the Dome) have no body zones. They keep health and armor, and penetration decides how much gets through.
+9. **No realistic gore** (Design Doc §1). Wounds show as stylized hit puffs, a limp, a shaking aim and a body diagram on the HUD.
+10. **Tutorial music:** "IDF Theme (Instrumental Version)", which no level uses yet.
+11. **The gun drawn in code replaces the Quaternius rifle model** in Santa's hands.
+
+**Order.** M15 wounds, M16 drones, M17 aiming, M18 gun builder, M19 workshop, M20 tutorial, M21 balance pass. The tutorial comes after the workshop so that its last beat, the gunsmith opening, is real.
+
+**Scope risk.** This is the biggest change since the slice shipped: seven milestones that touch every fight. The vertical slice stays the target, so everything goes into the tutorial, EMP and THE IRON DOME before any new level. The riskiest parts:
+- **Fairness.** Deaths become sudden, so every lethal attack must still be telegraphed on screen.
+- **The gunsmith screen,** the largest piece of UI so far.
+
+## M15: Wounds and body zones
+
+**How:**
+
+- **Shot height** (`src/entities/Projectile.ts`, `src/systems/projectiles.ts`). The simulation stays 2D; every round also carries a height and a vertical slope.
+  - The shooter aims at a height on the target: center mass for now (the crosshair's height arrives in M17).
+  - The gun's vertical spread tilts the slope. A round still above a body's head as it passes flies on and can hit something behind. A round that reaches the ground stops there with a puff of dust.
+- **Body zones** (`src/entities/body.ts`). Head, chest, stomach, two arms and two legs, by the round's height where it meets the body and by how far off-center it passes (the arms are the body's outer edge at arm height). The same for Santa, Tech Soldiers and Shield Operators.
+- **Wounds** (`src/entities/Wounds.ts`). People get blood (100) and wounds instead of one health pool:
+  - **Head:** death.
+  - **Chest:** death with the round's lethality (the starting 5.56 kills about three times in four). Otherwise heavy blood loss and heavy bleeding.
+  - **Stomach:** the first hit never kills (heavy blood loss, bleeding). The second kills about half the time, and the third always does.
+  - **Arm:** blood loss and bleeding; wider spread and slower reloads, worse with both arms hit.
+  - **Leg:** blood loss and bleeding; slower movement and a shorter dash. With both legs hit, no dash.
+  - **Bleeding** drains blood until dressed; at no blood, the person dies.
+- **Calibers** (`src/entities/ballistics.ts`): 9 mm, 5.56, 7.62 and .50 BMG, each with blood damage, lethality and penetration. Santa and the Tech Soldiers shoot 5.56.
+- **Armor** (`src/entities/armor.ts`). Pieces per zone with a rating, as in decision 3.
+  - Tech Soldiers wear a helmet and a chest plate, each stopping a 5.56 round about half the time.
+  - Shield Operators wear a helmet and keep the riot shield. Their shove bruises and knocks Santa back; it does not wound.
+  - A stopped round sparks.
+- **Explosions** wound by distance: near the center they kill, and toward the edge shrapnel hits legs and stomach. A dash still carries Santa out of every telegraphed blast (existing balance rule).
+- **Santa.**
+  - No invulnerability after a hit or during a dash.
+  - Three field dressings a mission on H / d-pad down: two seconds walking slowly without shooting.
+  - Cookies and milk restore blood.
+- **Wounded enemies** limp, aim worse and can bleed out. A soldier who bleeds out still counts as a kill.
+- **HUD.** The health bar becomes a body diagram (each zone shows its wound and armor), a blood bar, a bleeding marker and the dressing count. Hits on enemies show which zone they struck, and a headshot gets its own sound.
+- **Telegraphs stay** (pillar 3). Every shot at Santa still follows a laser windup of at least half a second, from an enemy on screen.
+- **Balance rules rewritten** (`tests/balance.test.ts`). "No one-shots" and "an idle Santa wears down slowly" go. In:
+  - every attack that can kill is telegraphed for at least half a second, by an enemy on screen;
+  - a headshot that gets through always kills, and a first stomach hit never does;
+  - a limb hit never kills by itself (the bleeding can);
+  - one Tech Soldier burst from 8 units, over many seeds, kills an unarmored Santa in the open more often than not;
+  - Santa behind cover takes no rifle fire;
+  - the starting rifle drops an armored Tech Soldier in about a second of steady fire at 8 units.
+- **Autopilots.** The smoke test's cheat (it heals) also cancels lethal wounds, and each run reports how many it cancelled. M21 teaches the autopilots to use cover.
+- **Docs.** Design Doc §4, CLAUDE.md, README.
+
+- [ ] Shot height and vertical spread: rounds can fly over or hit the ground
+- [ ] Body zones and wounds for Santa, Tech Soldiers and Shield Operators
+- [ ] Calibers, armor and penetration; enemies wear helmets and plates
+- [ ] Bleeding, field dressings (H / d-pad down), cookies restore blood
+- [ ] No invulnerability after hits or during the dash
+- [ ] Explosions wound by distance
+- [ ] HUD body diagram, blood, bleeding and dressings; zone hit markers
+- [ ] Balance rules rewritten; unit tests; smoke runs updated
+
+## M16: Drones flush Santa out of cover
+
+**How:**
+
+- **Calling in drones.** Drones already fly over walls. When no soldier has seen Santa for a few seconds, the nearest squad radios for one ("He's behind the containers. Send the drone."). A drone launches from that squad, flies over the cover and drops on him. Off screen, an edge indicator shows it coming.
+- **Bomb drones** keep the ground circle and a fuse of at least 0.9 s. The center kills and the edge wounds.
+- **Kamikaze drone (FPV).** A new cheap drone that dives at Santa.
+  - Its warning is a rising whine and a red line to Santa for 0.8 s.
+  - One round downs it during the warning.
+  - A dash sideways makes it miss.
+- **Shooting drones down.** Santa's rounds climb to a drone under the crosshair, so drones can be shot overhead.
+- **Content.** EMP squads get drone support, and the defend waves add a kamikaze drone.
+- **Tests.**
+  - A Santa who stays behind cover is flushed out within a set time.
+  - Every drone attack is telegraphed for at least half a second.
+  - Each kind of drone can be shot down during its warning.
+- **Smoke.** The encounter scenario hides Santa and waits for the drone.
+
+- [ ] Squads call in a drone when Santa hides
+- [ ] Bomb drone retuned for lethal blasts
+- [ ] Kamikaze (FPV) drone: model, warning, sound
+- [ ] Drones can be shot overhead
+- [ ] EMP squads and waves get drones
+- [ ] Unit tests and balance rules; smoke
+
+## M17: Hold to aim, recoil and new bindings
+
+**How:**
+
+- **Bindings** (`src/core/Input.ts`):
+
+  | Action | Keyboard and mouse | Gamepad |
+  | ----- | ----- | ----- |
+  | Aim (hold) | Right mouse | LT |
+  | Fire | Left mouse | RT |
+  | Hook | F | RB |
+  | Presents | G | LB |
+  | Dash | Space, Shift | A |
+  | Reload | R | B |
+  | Interact | E | X |
+  | Silent Night | Q | Y |
+  | First aid | H | d-pad down |
+
+  The controls screen and README follow.
+- **Weapon stats** (`src/entities/weapon.ts`). One object holds what makes a gun feel the way it does:
+  - fire rate, magazine and reload;
+  - hip and aimed spread, horizontal and vertical;
+  - recoil climb per shot and how fast it settles;
+  - aim-in time and scope reach;
+  - muzzle velocity, caliber and noise.
+
+  The current rifle becomes the starting build; M18 computes the stats from parts.
+- **Aiming.**
+  - While aim is held, the spread narrows over the aim-in time and Santa walks at about half speed.
+  - The camera pushes toward the cursor or stick by the scope's reach: a little with iron sights, a lot with an 8× scope. Santa always stays inside the frame with the usual margin.
+  - Enemies still only fire from the screen, so the push never creates an unseen shooter, and the edge indicators keep working.
+- **Recoil.** Each shot kicks the aim up and a little sideways, and it settles between shots. Full auto climbs; short bursts stay on target. Arm wounds add sway.
+- **Mouse vertical aim.** The crosshair picks the height on the body under it (decision 2).
+- **Noise.** Gunfire alerts enemies within the gun's noise radius. Today only sight, being hit, a 4-unit hearing range and shouts alert them; gunfire is what makes a suppressor worth buying.
+- **HUD.** A crosshair that shows the current spread, wider from the hip and tighter when aimed.
+- **Tests.** Bindings, spread, recoil and recovery, and a camera push that keeps Santa on screen. The smoke movement scenario aims and saves a screenshot of the push.
+
+- [ ] New bindings; controls screen
+- [ ] Weapon stats object; the current rifle as the starting build
+- [ ] Hold to aim: spread, slower walk, camera push by scope
+- [ ] Recoil climb and recovery; arm-wound sway
+- [ ] Crosshair height for mouse aim
+- [ ] Gunfire noise alerts enemies
+- [ ] Spread crosshair on the HUD
+- [ ] Unit tests; smoke
+
+## M18: Gun builder
+
+**How:**
+
+- **Parts** (`src/content/gunParts.ts`), each with a weight, a price and its effect:
+
+  | Slot | Choices |
+  | ----- | ----- |
+  | Caliber | 9 mm, 5.56, 7.62, .50 BMG |
+  | Action | semi, burst, full auto |
+  | Barrel | any length from 2.5 to 30 inches |
+  | Magazine position | front (ahead of the grip), grip (inside it), top, bullpup (behind the grip, in the stock) |
+  | Magazine size | short, standard, extended, drum |
+  | Stock | none, folding, fixed, heavy |
+  | Optic | iron sights, red dot, 2×, 4×, 8× |
+  | Muzzle | bare, flash hider, compensator, muzzle brake, suppressor |
+  | Foregrip | none, vertical, angled, bipod |
+
+- **One hard rule,** the user's: no stock, no bullpup. Everything else is allowed and balanced by the numbers. For example:
+  - a top magazine pushes any optic out to the side, which is slower to aim;
+  - a .50 grip magazine holds very few rounds.
+- **Stats from parts** (`src/game/gunStats.ts`, pure functions):
+  - **Muzzle velocity** rises with barrel length, with diminishing returns. It sets the round's speed and range, and how much of the caliber's penetration and lethality survives. A 2.5-inch barrel loses a lot.
+  - **Recoil** grows with the caliber's energy. The gun's weight, the stock, a brake or compensator, a foregrip and a bipod (when aiming while still) all reduce it.
+  - **Spread** depends on barrel length, the stock and the optic.
+  - **Aim-in time and walking speed** depend on overall length and weight. A bullpup is a hand shorter for the same barrel.
+  - **Fire rate** comes from the action and the caliber.
+  - **Capacity and reload time** come from the caliber and the magazine's size and position.
+  - **Noise** comes from the caliber, the barrel length and the muzzle device.
+- **Balance tests built in.**
+  - The starting build hits the M15 marks.
+  - ".50, full auto, top magazine, 2.5-inch barrel" is legal and fires. Less than a fifth of a sustained burst lands on a soldier at 8 units, and the whole area hears it.
+  - A suppressed carbine is quiet but weaker.
+  - A long 7.62 with an 8× scope is deadly at range and slow up close.
+- **The gun, drawn in code** (`src/render/gun/`).
+  - Receiver, barrel, magazine, stock, optic, muzzle device and foregrip are simple shapes in toon materials, placed from the parts' numbers, so every combination fits together.
+  - The gun replaces the Quaternius rifle in Santa's hands; Credits and the license list are updated to match.
+  - A gallery view (`?sandbox=gun&build=…`) shows any build.
+- **ART_NEEDED.md:** better gun part models.
+
+- [ ] Parts catalog and the stock rule
+- [ ] Stats from parts (pure, unit tested), with the built-in balance tests
+- [ ] Gun drawn in code from parts, in Santa's hands
+- [ ] Gun gallery view
+- [ ] Docs, Credits, ART_NEEDED
+
+## M19: The workshop: gunsmith, armor and Aid
+
+**How:**
+
+- **Aid** (`src/game/aid.ts`). Earned per kill, per objective and per mission, and shown at the end of each one ("Aid recovered: $4.2M. The US taxpayer thanks you for your service."). It is saved.
+- **The workshop screen** (`src/app/workshopScreen.ts`), between missions. It works with keyboard, mouse and gamepad like every other menu.
+  - **Gun tab:** a 3D preview of the gun turning, each slot's choices, the barrel slider, and stat bars showing the change against the current build, with prices.
+  - **Armor tab:** each body part with its tiers and their weight, and Santa wearing them.
+- **Santa's armor.**
+  - Helmet (head), chest plate, belly plate (stomach), arm guards and leg guards.
+  - Each comes in tiers: soft, plate and heavy plate.
+  - Weight slows Santa and his aim.
+  - It is drawn on Santa, and the hat stays on top of the helmet.
+- **Satire.** Price tags in millions, with defense-contractor jokes.
+- **Save.** Aid, owned parts, the current build and the armor.
+- **Flow.** The workshop opens after the tutorial and after each mission, before the next one.
+- **Tests.** Buying, save round trip, and the stock rule in the screen. Smoke: build a gun and buy armor with keyboard only, mouse only and gamepad only.
+
+- [ ] Aid: earned, shown, saved
+- [ ] Workshop screen: gun tab with preview and stat changes
+- [ ] Workshop screen: armor tab; Santa's armor drawn on him
+- [ ] Armor weight slows Santa
+- [ ] Flow and save; unit tests; smoke
+
+## M20: Tutorial at the crash site
+
+**How:**
+
+- **The level** (`src/content/levels/crashSite.ts`): the sleigh's wreck in a ruined block on the edge of the Strip, at night. Rudolph's harness is empty, and his grief beat stays quiet (pillar 4).
+- **Steps,** each shown as a prompt and checked by the level runner before the next one opens:
+  1. Santa wakes in the wreck with a bleeding arm: first aid.
+  2. Move, and pick up the rifle the patrol left behind (Act 0 already says so).
+  3. Shoot and reload at the patrol's practice targets: cardboard Santas captioned "UNAUTHORIZED AIRCRAFT".
+  4. Hold to aim at a far target.
+  5. Cover: a Tech Soldier's laser sight, and breaking its line of sight behind the wreck.
+  6. Drones: one comes over the cover. Dash out of its circle and shoot it down.
+  7. Presents: an armored checkpoint booth that shrugs off the rifle.
+  8. The hook: a Shield Operator. Rip the shield away.
+  9. Silent Night: a squad arrives with the meter already full.
+  10. The workshop opens.
+- **Radio and PA lines** from the patrol, in the same voice as the EMP level.
+- **Music:** "IDF Theme (Instrumental Version)".
+- **Flow:** Title → Act 0 → tutorial → workshop → EMP → workshop → THE IRON DOME → slice complete. Continue and the save know about the new stage.
+- **Smoke.** A scripted run through the tutorial, and the campaign scenario includes it.
+
+- [ ] Crash-site level and its steps
+- [ ] Prompts, radio lines, music
+- [ ] Flow and save: tutorial first, then the workshop
+- [ ] Unit tests: step progression; smoke
+
+## M21: Hardcore balance pass over the slice
+
+**How:**
+
+- **EMP.**
+  - Placements and windups rechecked now that one burst can kill.
+  - More checkpoints, so that a death costs a minute or two at most.
+  - Drone support where Santa can dig in.
+- **THE IRON DOME.**
+  - Missiles, the bullet ring and the purge get lethal centers.
+  - The ring's gaps are wide enough to read and dash through.
+- **Autopilots** learn cover, first aid and aiming, so their runs measure the difficulty again.
+- **Checks.** Perf, README known issues, Design Doc, and a full start-to-finish smoke.
+
+- [ ] EMP rechecked; more checkpoints
+- [ ] THE IRON DOME rechecked
+- [ ] Autopilots use cover, first aid and aim
+- [ ] Perf, docs, full playthrough smoke
