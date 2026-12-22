@@ -19,6 +19,12 @@ const STRIKE_SOUNDS: Partial<Record<EnemyType, SoundId>> = {
 
 const BOSS_PARTS: ReadonlySet<EnemyType> = new Set<EnemyType>(['launcherBattery', 'radarTruck']);
 
+/** The warning before an attack: the kamikaze drone's whine, or the common windup chirp. */
+function windupSound(enemyType: EnemyType, pos: Vec2): SoundCue[] {
+  if (enemyType === 'dummy') return [];
+  return [{ id: enemyType === 'fpvDrone' ? 'fpvWhine' : 'windup', pos }];
+}
+
 /** The sounds one game or mission event makes. PA lines chime when they show, not here. */
 export function soundsFor(event: PlayEvent): SoundCue[] {
   switch (event.type) {
@@ -44,7 +50,7 @@ export function soundsFor(event: PlayEvent): SoundCue[] {
       if (BOSS_PARTS.has(event.enemyType)) return [{ id: 'blast', pos: event.pos }, { id: 'enemyKilled', pos: event.pos }];
       return [{ id: 'enemyKilled', pos: event.pos }];
     case 'enemyAttack': {
-      if (event.phase === 'windup') return event.enemyType === 'dummy' ? [] : [{ id: 'windup', pos: event.pos }];
+      if (event.phase === 'windup') return windupSound(event.enemyType, event.pos);
       const strike = STRIKE_SOUNDS[event.enemyType];
       return strike ? [{ id: strike, pos: event.pos }] : [];
     }
@@ -54,6 +60,8 @@ export function soundsFor(event: PlayEvent): SoundCue[] {
       return [{ id: event.blocked ? 'shieldBlock' : 'santaHurt' }];
     case 'firstAidStarted':
       return [{ id: 'bandage' }];
+    case 'droneCalled':
+      return [{ id: 'radioCall', pos: event.pos }];
     case 'santaDied':
       return [{ id: 'santaDown' }];
     case 'santaDashed':

@@ -9,13 +9,13 @@ import { CENTER_MASS, type Strike, zoneAt } from './body';
 import { Health } from './Health';
 import { type Hit, type HitOutcome, NO_EFFECT } from './hits';
 import { WOUNDS, Wounds, woundPerson } from './Wounds';
-import type { Projectile } from './Projectile';
+import type { Explosive, Projectile } from './Projectile';
 import type { Santa } from './Santa';
 
 /** The parts of THE IRON DOME boss. */
 export type BossPartType = 'launcherBattery' | 'radarTruck' | 'domeCore';
 
-export type EnemyType = 'dummy' | 'techSoldier' | 'shieldOperator' | 'drone' | BossPartType;
+export type EnemyType = 'dummy' | 'techSoldier' | 'shieldOperator' | 'drone' | 'fpvDrone' | BossPartType;
 
 export interface Bounds {
   minX: number;
@@ -40,6 +40,8 @@ export interface EnemyWorld {
   hitSanta(hit: Hit): HitOutcome;
   fire(projectile: Projectile): void;
   markBlast(blast: BlastSpec): void;
+  /** An enemy explosion right now (a kamikaze drone striking): it can only hurt Santa. */
+  explode(pos: Vec2, explosive: Explosive): void;
   /** Santa's presents still flying (air defenses shoot at them). */
   presentsInFlight(): readonly Projectile[];
   /** True if an interceptor is already chasing `present`. */
@@ -83,6 +85,8 @@ export abstract class Enemy {
   flying = false;
   /** Once alerted, an enemy hunts Santa for good. */
   alerted = false;
+  /** Used itself up (a kamikaze drone that blew): gone, but not killed, so Santa gets no credit. */
+  spent = false;
   /** Boss machinery: the candy-cane hook still hurts it but cannot stun it. */
   resistsHookStun = false;
   /** Share of rifle damage that armor stops (0 to 1). Armored hits spark: they count as blocked. */
@@ -178,6 +182,12 @@ export abstract class Enemy {
       this.think(dt, world);
     }
     this.speed = distance(this.prevPos, this.pos) / dt;
+  }
+
+  /** Removes this enemy without a kill. */
+  protected expend(): void {
+    this.spent = true;
+    this.health.damage(this.health.current);
   }
 
   /** Per-step behavior while alive and not stunned. */

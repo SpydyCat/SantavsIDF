@@ -17,6 +17,7 @@ import { type Projector, cameraProjector } from '../render/projection';
 import { WorldView } from '../render/views/WorldView';
 import { BarkBubbles } from '../ui/BarkBubbles';
 import { HitMarkers } from '../ui/HitMarkers';
+import { RadioLine } from '../ui/RadioLine';
 import { Hud } from '../ui/Hud';
 import { type ThreatSource, ThreatIndicators } from '../ui/ThreatIndicators';
 import type { Engine } from './Engine';
@@ -94,6 +95,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
   const threats = new ThreatIndicators(uiRoot);
   const barks = new BarkBubbles(uiRoot);
   const markers = new HitMarkers(uiRoot);
+  const radio = new RadioLine(uiRoot);
   const project = cameraProjector(rig.camera);
   const framing = hooks.camera;
   if (framing) rig.setMinimumView(framing.minView.width, framing.minView.depth);
@@ -119,6 +121,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     ...arenaDebug(() => source.game, rig.camera),
     offscreenAttacks: () => offscreenAttacks,
     threatArrows: () => threats.visibleCount,
+    radioLine: () => radio.current,
     eventCounts: () => ({ ...eventCounts }),
     empPulses: () => [...empPulses],
     menu: () => engine.menus.state(),
@@ -182,6 +185,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
         if (e.source === 'jammer' && !rig.isOnScreen(e.pos, JAMMER.screenHeight)) offscreenAttacks++;
       }
       if (e.type === 'enemyHit' && e.zone) markers.add(e.zone, e.blocked, e.pos);
+      if (e.type === 'droneCalled') radio.show(e.text);
       if (e.type === 'bark') {
         const speaker = game.enemies.find((enemy) => enemy.id === e.enemyId);
         if (speaker) barks.say(e.enemyId, e.text, speaker.pos);
@@ -206,6 +210,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     threats.update(threatSources(game.enemies, game.blasts, game.santa.pos), project);
     barks.update(frameDt, (id) => game.enemies.find((e) => e.id === id)?.pos ?? null, project);
     markers.update(frameDt, project);
+    radio.update(frameDt);
     hooks.onFrame?.({ dt: frameDt, events, pressedWhilePaused, project });
     const nudge = shake.update(frameDt, engine.save.data.settings.screenShake);
     const drawStarted = performance.now();
@@ -223,6 +228,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     threats.dispose();
     barks.dispose();
     markers.dispose();
+    radio.dispose();
     rig.resetMinimumView();
   };
 }
@@ -246,7 +252,10 @@ function controlsFrom(frame: InputFrame, aim: Vec2 | null): PlayerControls {
 function arenaDebug(
   current: () => Game,
   camera: Engine['rig']['camera'],
-): Omit<ArenaDebugHook, 'offscreenAttacks' | 'threatArrows' | 'eventCounts' | 'empPulses' | 'menu' | 'juice' | 'damageTaken' | 'undying' | 'perf'> {
+): Omit<
+  ArenaDebugHook,
+  'offscreenAttacks' | 'threatArrows' | 'radioLine' | 'eventCounts' | 'empPulses' | 'menu' | 'juice' | 'damageTaken' | 'undying' | 'perf'
+> {
   return {
     mode: 'arena',
     ready: false,

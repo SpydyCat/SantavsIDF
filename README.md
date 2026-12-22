@@ -4,7 +4,7 @@ A 3/4 top-down action shooter and political satire. Santa's sleigh is shot down 
 
 See [Design_Doc.md](Design_Doc.md) for the full design and [MILESTONES.md](MILESTONES.md) for the build plan and progress.
 
-**Status:** the vertical slice is complete. It plays from start to finish: title screen, Act 0, the **EMP** level, **THE IRON DOME** boss, then the end-of-slice screen, with synthesized sound effects, screen shake and hit-stop. It holds 60 fps on a desktop GPU. It is becoming a hardcore tactical shooter (MILESTONES.md, M15 to M21). Body zones, bleeding and armor are in (M15). Next come drones that flush Santa out of cover, hold-to-aim scopes, a tutorial at the crash site and a gunsmith.
+**Status:** the vertical slice is complete. It plays from start to finish: title screen, Act 0, the **EMP** level, **THE IRON DOME** boss, then the end-of-slice screen, with synthesized sound effects, screen shake and hit-stop. It holds 60 fps on a desktop GPU. It is becoming a hardcore tactical shooter (MILESTONES.md, M15 to M21). Body zones, bleeding and armor are in (M15), and so are drones that flush Santa out of cover (M16). Next come hold-to-aim scopes, a tutorial at the crash site and a gunsmith.
 
 ## Tech
 
@@ -40,7 +40,7 @@ The game opens on the title screen. **Start** plays Act 0 and then the slice. **
 
 Santa fights with a rifle (hold the left mouse button or RT, reload with R or B) and throws presents that explode (G or LT). Armor shrugs off the rifle, so the Iron Dome's batteries and radar truck need presents. The in-game Controls screen lists every binding.
 
-Santa dies fast, and so does everyone he shoots. Every round has a height and strikes a body zone. A headshot kills; a chest hit usually does; the stomach can take one hit, not three. Arm and leg hits bleed, spoil his aim and slow him. Helmets and plates stop some rounds. Field dressings (H or d-pad down, three a mission) stop the bleeding, and cookies restore blood. Cover stops every bullet. The HUD's body diagram shows each wound.
+Santa dies fast, and so does everyone he shoots. Every round has a height and strikes a body zone. A headshot kills; a chest hit usually does; the stomach can take one hit, not three. Arm and leg hits bleed, spoil his aim and slow him. Helmets and plates stop some rounds. Field dressings (H or d-pad down, three a mission) stop the bleeding, and cookies restore blood. Cover stops every bullet, but only for a while: soldiers who lose sight of Santa radio for a drone (RADIO, top right). The kamikaze drone's red line and whine give a moment to shoot it or dash aside. The HUD's body diagram shows each wound.
 
 Browsers keep a page silent until it is clicked or a key is pressed, so the sound starts on the first press. A gamepad button does not count for this.
 
@@ -53,6 +53,7 @@ For development, a query string skips the title and jumps straight to a stage or
 - `?sandbox=dummies`: the test yard with training dummies, for trying the weapons
 - `?sandbox=encounter`: the test yard with the EMP level's enemy squad (Tech Soldiers, a Shield Operator, a Drone)
 - `?sandbox=emp`: EMP devices: canisters to shoot next to a Shield Operator and a Drone, a relay to sabotage (E / X), and a jammer pylon in the far corner
+- `?sandbox=drones`: the drone range. Santa starts in a closed bunker. A kamikaze drone dives at him, then the soldiers outside, who cannot see him, radio for a bomb drone
 - `?sandbox=gallery`: every 3D model on a grid with its size and facing (`&filter=crate` narrows it down, `&turn=90` turns every model, `&clip=Run&t=0.3` poses the animated ones)
 
 ## Layout

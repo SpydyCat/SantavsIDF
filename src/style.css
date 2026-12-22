@@ -247,6 +247,33 @@ body {
   color: #ff6b6b;
 }
 
+/* Enemy radio traffic Santa listens in on, top right, clear of the objective and the PA. */
+.radio-line {
+  position: absolute;
+  right: 24px;
+  top: 20px;
+  max-width: min(380px, 40vw);
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #f3eee6;
+  background: rgba(22, 19, 26, 0.85);
+  border: 2px solid #b33a3a;
+  border-radius: 8px;
+}
+
+.radio-label {
+  margin-right: 8px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #16131a;
+  background: #ff6b6b;
+  border-radius: 4px;
+}
+
 /* Floating labels over enemies naming the zone a round struck. */
 .hit-markers {
   position: absolute;

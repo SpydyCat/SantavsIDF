@@ -6,6 +6,7 @@ import { JAMMER, RELAY } from '../src/entities/devices';
 import { DOME } from '../src/entities/DomeCore';
 import { DRONE, Drone } from '../src/entities/Drone';
 import type { Enemy } from '../src/entities/Enemy';
+import { FPV, FpvDrone } from '../src/entities/FpvDrone';
 import { Health } from '../src/entities/Health';
 import { LAUNCHER, LauncherBattery } from '../src/entities/LauncherBattery';
 import { cookies } from '../src/entities/Pickup';
@@ -86,6 +87,21 @@ function hitsFromSpray(game: Game): number {
   return hits;
 }
 
+/** Whether a kamikaze drone that locks on from 6 units survives Santa's rifle, opened at the start of the lock, until its dive. */
+function lockSurvives(seed: number): boolean {
+  const game = arena(seed);
+  const fpv = new FpvDrone(at(6));
+  fpv.alert();
+  game.addEnemy(fpv);
+  game.santa.wounds.undying = true;
+  for (let t = 0; t < 5 && fpv.alive && fpv.state !== 'dive'; t += DT) {
+    const firing = fpv.state === 'lock';
+    game.step(DT, { ...idle, aim: normalize(sub(fpv.pos, game.santa.pos)), firing }, ON_SCREEN);
+    game.drainEvents();
+  }
+  return fpv.alive;
+}
+
 const at = (z: number): Vec2 => ({ x: 0, z });
 const person = () => new Wounds(new Health(WOUNDS.maxBlood));
 
@@ -94,6 +110,7 @@ const ATTACKS: { name: string; warning: number }[] = [
   { name: 'Tech Soldier burst', warning: TECH_SOLDIER.windup },
   { name: 'Shield Operator shove', warning: SHIELD_OPERATOR.windup },
   { name: 'Drone bomb', warning: DRONE.blastFuse },
+  { name: 'Kamikaze drone dive', warning: FPV.windup },
   { name: 'Battery missile', warning: LAUNCHER.windup + LAUNCHER.missileFuse },
   { name: 'Radar strike', warning: RADAR_TRUCK.lockTime + RADAR_TRUCK.missileFuse },
   { name: 'Dome bullet ring', warning: DOME.ringWindup },
@@ -110,6 +127,8 @@ const DODGEABLE_BLASTS: { name: string; radius: number }[] = [
 describe('balance rules', () => {
   it('telegraphs every attack that can kill for at least half a second', () => {
     for (const attack of ATTACKS) expect(attack.warning, attack.name).toBeGreaterThanOrEqual(0.5);
+    // The bomb drone's circle is the one warning a drone gives that cover cannot answer.
+    expect(DRONE.blastFuse).toBeGreaterThanOrEqual(0.9);
     // EMP pulses do no harm but scramble the presents; they are telegraphed too.
     expect(JAMMER.telegraph).toBeGreaterThanOrEqual(0.5);
     expect(RELAY.overload).toBeGreaterThanOrEqual(0.5);
@@ -168,6 +187,13 @@ describe('balance, measured in the simulation', () => {
 
   it('drops a drone within a second', () => {
     expect(timeToKill(new Drone(at(6)))).toBeLessThan(1);
+  });
+
+  it('lets Santa shoot each kind of drone down during its warning', () => {
+    // The bomb drone: while its circle's fuse runs (the bomb still falls, but no second one will).
+    expect(timeToKill(new Drone(at(2)))).toBeLessThan(DRONE.blastFuse);
+    // The kamikaze drone: before its lock ends, on every seed.
+    for (const seed of SEEDS) expect(lockSurvives(seed), `seed ${seed}`).toBe(false);
   });
 
   it('makes the riot shield matter: flank it, or rip it away with the hook or an EMP', () => {

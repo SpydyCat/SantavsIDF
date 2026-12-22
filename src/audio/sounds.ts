@@ -154,6 +154,21 @@ export const SOUNDS = {
       tone(v, { type: 'sine', freq: 120, freqEnd: 60, decay: 0.15, gain: 0.35 }),
     ),
   droneDrop: (v) => tone(v, { type: 'sine', freq: 1400, freqEnd: 300, decay: 0.6, gain: 0.11 }),
+  /** The kamikaze drone's lock: motors winding up into a scream over its 0.8 s warning. */
+  fpvWhine: (v) =>
+    Math.max(
+      tone(v, { type: 'sawtooth', freq: 320, freqEnd: 1500, attack: 0.7, decay: 0.12, gain: 0.07 }),
+      tone(v, { type: 'square', freq: 640, freqEnd: 3000, attack: 0.7, decay: 0.12, gain: 0.025 }),
+      noise(v, { filter: 'bandpass', freq: 1800, freqEnd: 6000, q: 3, attack: 0.7, decay: 0.12, gain: 0.08 }),
+    ),
+  /** A squad radioing for a drone: squelch, two pips, squelch. */
+  radioCall: (v) =>
+    Math.max(
+      noise(v, { filter: 'bandpass', freq: 1800, q: 1.2, decay: 0.08, gain: 0.18 }),
+      tone(v, { type: 'square', freq: 1250, decay: 0.06, gain: 0.05, at: 0.1 }),
+      tone(v, { type: 'square', freq: 1250, decay: 0.06, gain: 0.05, at: 0.2 }),
+      noise(v, { filter: 'bandpass', freq: 1800, q: 1.2, decay: 0.12, gain: 0.16, at: 0.32 }),
+    ),
   blast: (v) => boom(v),
   domeRing: (v) =>
     Math.max(

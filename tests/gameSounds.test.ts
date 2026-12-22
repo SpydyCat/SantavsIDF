@@ -25,6 +25,7 @@ const SAMPLES: { [K in PlayEvent['type']]: Extract<PlayEvent, { type: K }> } = {
   firstAidStarted: { type: 'firstAidStarted' },
   firstAidFinished: { type: 'firstAidFinished' },
   roundGrounded: { type: 'roundGrounded', pos: AT },
+  droneCalled: { type: 'droneCalled', enemyId: 1, pos: AT, text: 'Send the drone.' },
   santaDashed: { type: 'santaDashed', pos: AT },
   pickup: { type: 'pickup', kind: 'cookies', pos: AT },
   silentNight: { type: 'silentNight', pos: AT },
@@ -53,7 +54,7 @@ const SAMPLES: { [K in PlayEvent['type']]: Extract<PlayEvent, { type: K }> } = {
   levelComplete: { type: 'levelComplete' },
 };
 
-const ENEMY_TYPES: EnemyType[] = ['dummy', 'techSoldier', 'shieldOperator', 'drone', 'launcherBattery', 'radarTruck', 'domeCore'];
+const ENEMY_TYPES: EnemyType[] = ['dummy', 'techSoldier', 'shieldOperator', 'drone', 'fpvDrone', 'launcherBattery', 'radarTruck', 'domeCore'];
 
 /** Sounds played by the menus, the PA banner and the Rudolph motif rather than by a game event. */
 const PLAYED_ELSEWHERE: SoundId[] = ['uiMove', 'uiConfirm', 'uiBack', 'paChime', 'rudolphBell'];

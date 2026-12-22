@@ -85,7 +85,7 @@ Everyone made of flesh, Santa included, follows the same rules.
 * **Bleeding** drains blood until a field dressing stops it.  
 * **Explosions** kill near their center; further out, shrapnel wounds the leg facing the blast, and the stomach too when it is close. A dash on sound legs still clears every telegraphed blast.  
 * **Armor** is worn per body part. It stops a round whose penetration is below its rating, and a stopped round still bruises. Santa buys his at the workshop; IDF soldiers wear helmets and plates.  
-* **Cover stops bullets.** Only drones fly over it, so hiding never works for long.  
+* **Cover stops bullets.** Only drones fly over it, so hiding never works for long. Soldiers who lose sight of Santa for a few seconds radio for a bomb drone, and Santa hears the call. The kamikaze drone locks on with a red line and a rising whine before it dives: one round downs it during the lock, and a sideways dash makes the dive miss.  
 * **Machines** (drones, launchers, vehicles, the Dome) have no body zones: health and armor only.  
 * **Wounds are shown, not gory:** hit puffs, a limp, a shaking aim and a body diagram on the HUD.
 

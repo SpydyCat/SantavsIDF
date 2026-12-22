@@ -92,6 +92,8 @@ export interface ArenaDebugHook extends BaseDebugHook {
   offscreenAttacks(): number;
   /** Off-screen threat arrows showing right now. */
   threatArrows(): number;
+  /** The enemy radio line showing (a squad calling a drone), or null. */
+  radioLine(): string | null;
   spirit(): number;
   hookState(): string;
   /** Total events of each type since boot. */

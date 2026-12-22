@@ -593,12 +593,50 @@ Answers to the follow-up questions:
   - Each kind of drone can be shot down during its warning.
 - **Smoke.** The encounter scenario hides Santa and waits for the drone.
 
-- [ ] Squads call in a drone when Santa hides
-- [ ] Bomb drone retuned for lethal blasts
-- [ ] Kamikaze (FPV) drone: model, warning, sound
-- [ ] Drones can be shot overhead
-- [ ] EMP squads and waves get drones
-- [ ] Unit tests and balance rules; smoke
+- [x] Squads call in a drone when Santa hides
+- [x] Bomb drone retuned for lethal blasts
+- [x] Kamikaze (FPV) drone: model, warning, sound
+- [x] Drones can be shot overhead
+- [x] EMP squads and waves get drones
+- [x] Unit tests and balance rules; smoke
+
+**Built:**
+
+- **Drone support** (`src/game/DroneSupport.ts`).
+  - **Who hunts.** Alerted, awake soldiers within 20 units of Santa are hunting him.
+  - **The call.** When none of them has seen him for 4 seconds, the nearest radios for a bomb drone. It launches from the caller, already hunting.
+  - **Limits.** No call while any drone is already after Santa, and at most one call every 12 seconds.
+  - **What Santa hears.** He listens in: a RADIO line appears top right and a squelch plays, panned toward the caller. The lines are in `DRONE_CALLS` (`src/content/barks.ts`), such as "Requesting air support. The press release is already written."
+  - **Off screen.** The drone's arrow shows while it is out of frame (existing threat arrows).
+- **Bomb drone.** It keeps its ground circle and its 1.15 s fuse. Its damage rises from 20 to 30, so a near miss now wounds the stomach as well as a leg. The center already kills (M15).
+- **Kamikaze drone** (`src/entities/FpvDrone.ts`).
+  - **Body.** 8 health, so one 5.56 round downs it. It cruises at 1.7 and 6.5 units/s, and flies over cover.
+  - **Warning.** It locks on only on screen, within 7 units: 0.8 s of a red line on Santa, a rising whine and a faster-blinking LED.
+  - **Dive.** It then dives at 16 units/s toward where Santa stood when the lock ended. On contact it blows (radius 1.4, damage 32), and the center kills. A Santa who moved aside is missed, and it blows 1.5 units past the point.
+  - **Interruptions.** Leaving the screen or a stun breaks the lock, and an EMP fries it.
+  - **No credit.** A drone that blows itself up is gone without counting as Santa's kill (`Enemy.spent`).
+  - **Look.** The model is drawn in code (`FpvDroneView.ts`): an X frame, four rotors, a camera nose and an LED. It is drawn at 1.35 times its hitbox so it reads from the camera.
+- **Shooting drones overhead.**
+  - **Center line.** A round now strikes where it crosses the body's center line instead of the edge it first touches. For people this changes almost nothing; for a drone right overhead it is the difference.
+  - **Steep climbs.** Santa's aim reaches the target's height from 0.25 units out (it was 1), so a drone hovering a unit away is hit.
+- **Content.**
+  - **Drone support everywhere.** Every squad in the EMP level can now call a drone, so no drones were placed by hand for "drone support".
+  - **Waves.** Defend waves 2 and 3 each add a kamikaze drone (13 wave enemies, up from 11).
+- **Tests.** `tests/drones.test.ts` (12 tests) covers:
+  - a hidden Santa has a drone on him within 10 s;
+  - the drone launches from the caller;
+  - no call while a soldier can see him, and none for unalerted, stunned or distant soldiers;
+  - one drone at a time, and the cooldown;
+  - the kamikaze drone: lock, kill, off screen, one round during the lock, a sideways dash, no kill credit;
+  - a drone shot down overhead.
+
+  Balance rules: the kamikaze dive is in the telegraph list, the bomb fuse is at least 0.9 s, and each drone can be shot down during its warning (the kamikaze on all 40 seeds). 301 unit tests.
+- **Smoke.**
+  - **New scenario.** `drones`, on a new sandbox (`?sandbox=drones`). Santa sits in a closed bunker. The kamikaze drone locks on and is shot. The soldiers outside radio, and the bomb drone flies over the walls, drops, and is shot down overhead.
+  - **Deviation from the plan:** the plan put this in the encounter scenario. The test yard has no spot that every soldier stays blind to, and the bunker makes the call certain.
+  - **Play report.** It now counts drone calls. In the measured EMP level run, the autopilot, which never hides on purpose, drew 1 call.
+  - **Totals.** All 17 scenarios pass.
+- **Perf.** Every scene holds 60 fps. The encounter and level scenes each showed one long frame, the shader hitch logged for M21.
 
 ## M17: Hold to aim, recoil and new bindings
 

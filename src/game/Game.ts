@@ -1,6 +1,6 @@
 import { type Vec2, add, distance, dot, fromAngle, length, lerpVec, normalize, rotate, scale, sub } from '../core/math';
 import { type Rng, range, seededRng } from '../core/random';
-import { BARK_CHANCE, BARKS, type BarkKind, type BarkSpeaker } from '../content/barks';
+import { BARK_CHANCE, BARKS, type BarkKind, type BarkSpeaker, DRONE_CALLS } from '../content/barks';
 import { MUZZLE_HEIGHT, stray } from '../entities/ballistics';
 import { type Blast, type BlastSpec, makeBlast } from '../entities/Blast';
 import { CENTER_MASS } from '../entities/body';
@@ -22,6 +22,7 @@ import { type Box, hasLineOfSight, raycastBoxes, resolveCircle } from '../world/
 import type { LevelGeometry } from '../world/geometry';
 import { NavGrid } from '../world/NavGrid';
 import { type RingWall, constrainToRing, firstRingHit } from '../world/ring';
+import { DroneSupport } from './DroneSupport';
 import type { GameEvent } from './events';
 
 /** Everything the player asks for in one step. */
@@ -53,6 +54,8 @@ export const BARK_GAP = 2.2;
 const AIM_HEIGHT_TOLERANCE = 0.5;
 /** With nothing in front of him, Santa aims at center mass this far away. */
 const DEFAULT_AIM_DISTANCE = 8;
+/** The aim height is reached no sooner than this far from the muzzle (a drone right overhead). */
+const MIN_AIM_RUN = 0.25;
 
 const ALWAYS_ON_SCREEN: ScreenTest = { isOnScreen: () => true };
 
@@ -84,6 +87,8 @@ export class Game {
   barriers: RingWall[] = [];
   /** Simulated seconds since the game started. */
   time = 0;
+  /** Squads call drones on a Santa who hides from them. */
+  readonly droneSupport = new DroneSupport();
   private events: GameEvent[] = [];
   /** Enemies spawned by other enemies this step; they join after everyone has moved. */
   private spawned: Enemy[] = [];
@@ -161,6 +166,7 @@ export class Game {
     this.nav.update(santa.pos);
     const world = this.enemyWorld(screen);
     for (const enemy of this.enemies) enemy.tick(dt, world);
+    this.callDrones(dt, world);
     this.enemies.push(...this.spawned);
     this.spawned = [];
     this.separateBodies();
@@ -318,7 +324,7 @@ export class Game {
       best = { along, height: enemy.aimHeight };
     }
     const target = best ?? { along: DEFAULT_AIM_DISTANCE, height: CENTER_MASS };
-    return (target.height - MUZZLE_HEIGHT) / Math.max(1, target.along);
+    return (target.height - MUZZLE_HEIGHT) / Math.max(MIN_AIM_RUN, target.along);
   }
 
   private throwPresent(aim: Vec2): void {
@@ -415,9 +421,22 @@ export class Game {
     this.blasts = this.blasts.filter((b) => b.alive);
   }
 
-  /** Enemies who bled out this step die like any other. */
+  /** Enemies who bled out this step die like any other. A kamikaze drone that blew itself up just leaves. */
   private reportBleedOuts(): void {
-    for (const enemy of this.enemies) if (!enemy.alive && !this.killsReported.has(enemy)) this.onEnemyKilled(enemy);
+    for (const enemy of this.enemies) {
+      if (enemy.alive || this.killsReported.has(enemy)) continue;
+      if (!enemy.spent) this.onEnemyKilled(enemy);
+      else if (this.hook.target === enemy) this.hook.target = null;
+    }
+  }
+
+  /** A squad that has lost Santa radios for a drone; it launches from the caller. */
+  private callDrones(dt: number, world: EnemyWorld): void {
+    const call = this.droneSupport.update(dt, this.enemies, this.santa, world.canSee);
+    if (!call) return;
+    this.spawned.push(call.drone);
+    const text = DRONE_CALLS[Math.floor(this.rng() * DRONE_CALLS.length)]!;
+    this.emit({ type: 'droneCalled', enemyId: call.caller.id, pos: { ...call.caller.pos }, text });
   }
 
   private onEnemyKilled(enemy: Enemy): void {
@@ -506,6 +525,7 @@ export class Game {
       hitSanta: (hit) => this.hitSanta(hit),
       fire: (p) => this.projectiles.push(p),
       markBlast: (spec) => this.markBlast(spec),
+      explode: (pos, explosive) => this.explode(pos, explosive, 'enemy'),
       presentsInFlight: () => this.presentsInFlight(),
       isTargeted: (present) => this.isTargeted(present),
       launchInterceptor: (from, target) => this.launchInterceptor(from, target),

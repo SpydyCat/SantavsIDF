@@ -14,8 +14,9 @@ export const DRONE = {
   /** Drops its bomb once this close to Santa (ground distance). */
   dropRange: 1.4,
   blastRadius: 1.7,
+  /** The ground circle's warning. The center kills; further out, shrapnel wounds (Design Doc §4.6). */
   blastFuse: 1.15,
-  blastDamage: 20,
+  blastDamage: 30,
   cooldownMin: 2.6,
   cooldownMax: 3.4,
   /** After a drop it backs off this far from Santa before coming round again. */

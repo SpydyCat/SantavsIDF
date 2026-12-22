@@ -21,6 +21,7 @@ Art the game wants but that could not be found under an acceptable license (CC0 
 | **Santa's sleigh**, intact and wrecked | Act 0 crash site, hub, ending liftoff | None. Only small toboggan sleds exist under CC0. | A full-size sleigh with a wrecked variant. |
 | **Riot shield without real-world markings** | Shield Operator enemy | CreativeTrio's riot shield (CC0), with its "POLICE" texture replaced by a flat see-through tint. | A plain riot or energy shield. |
 | **Drone bomb** | Small Drone's dropped bomb | A plain dark sphere drawn in code. | A small finned bomb or grenade. |
+| **Kamikaze (FPV) drone** | The kamikaze drone (EMP defend waves, the drone range sandbox) | Drawn in code: an X frame, four rotors, a camera nose and a red LED. | A small low-poly racing quad with a charge strapped under it. |
 | **Server racks** | EMP level interiors | Kenney and Quaternius computers (CC0). | Low-poly server racks with blinking lights and no brand logos. |
 | **Radar mast** | The EMP level's objective (and THE IRON DOME's surroundings) | Quaternius' "Roof Radar" (CC0) scaled up to 5 m. | A tall radar tower with a rotating dish and a base Santa can plant a device on. |
 | **Compound buildings** | EMP level walls, the comms building and the press office | Plain concrete boxes drawn in code. | Modular low-poly military buildings: walls with doors and windows, rooftop clutter, PA speakers. |
@@ -54,6 +55,7 @@ Every sound effect is currently synthesized in code (`src/audio/sounds.ts`), one
 | ----- | ----- | ----- |
 | **Sleigh bells / jingle bells** | Sleigh-bell dash, Rudolph motif, UI | Nothing found under CC0 or CC-BY. Synthesized FM bells stand in for now; a real recording of a single sleigh bell would most improve the Rudolph motif. |
 | **Santa's rifle** (shot, magazine out and in, jam) | Santa's rifle | Synthesized for now. Recorded rifle shots and magazine clicks would sound far better. Not yet searched. |
+| **Drone motors and radio** | The kamikaze drone's rising whine; a squad radioing for a drone | Synthesized (`fpvWhine`, `radioCall`). A recorded racing-drone motor winding up and a radio squelch would sell them. Not yet searched. |
 | **Santa voice lines** ("Ho ho ho", hurt, death) | Santa | Only generic male grunts exist (qubodup, CC0). The synthesized hurt and down sounds have no voice. |
 | **Kenney "Impact Sounds"** | Hits and impacts | CC0, but kenney.nl refused scripted downloads. Download by hand: https://kenney.nl/assets/impact-sounds |
 | **Kenney "Space Kit"** (newer GLB version) | Radar, antennas, sci-fi props | CC0, same download problem. Download by hand: https://kenney.nl/assets/space-kit |

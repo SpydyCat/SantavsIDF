@@ -313,6 +313,7 @@ export const EMP_LEVEL: LevelDefinition = {
         { type: 'drone', at: NORTH_WEST },
         { type: 'shieldOperator', at: THROUGH_GATE },
         { type: 'techSoldier', at: WEST_FLANK, facing: SOUTH },
+        { type: 'fpvDrone', at: EAST_FLANK },
       ],
     },
     {
@@ -322,6 +323,7 @@ export const EMP_LEVEL: LevelDefinition = {
         { type: 'shieldOperator', at: NORTH_WEST, facing: SOUTH },
         { type: 'drone', at: NORTH_EAST },
         { type: 'techSoldier', at: EAST_FLANK, facing: SOUTH },
+        { type: 'fpvDrone', at: WEST_FLANK },
       ],
     },
   ],

@@ -1,6 +1,7 @@
 import { distance } from '../core/math';
 import { type Device, EmpBomb, EmpCanister, JammerPylon, Relay } from '../entities/devices';
 import { Drone } from '../entities/Drone';
+import { FpvDrone } from '../entities/FpvDrone';
 import type { Enemy } from '../entities/Enemy';
 import { ShieldOperator } from '../entities/ShieldOperator';
 import { TechSoldier } from '../entities/TechSoldier';
@@ -306,5 +307,7 @@ export function createEnemy(placement: EnemyPlacement): Enemy {
       return new ShieldOperator(at, placement.facing ?? 0);
     case 'drone':
       return new Drone(at);
+    case 'fpvDrone':
+      return new FpvDrone(at);
   }
 }

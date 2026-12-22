@@ -37,6 +37,8 @@ export type GameEvent =
   | { type: 'firstAidFinished' }
   /** A round flew low enough to hit the ground. */
   | { type: 'roundGrounded'; pos: Vec2 }
+  /** A squad that lost Santa radioed for a drone (`text`, which Santa hears); it launches from `pos`. */
+  | { type: 'droneCalled'; enemyId: number; pos: Vec2; text: string }
   | { type: 'santaDashed'; pos: Vec2 }
   | { type: 'pickup'; kind: PickupKind; pos: Vec2 }
   | { type: 'silentNight'; pos: Vec2 }

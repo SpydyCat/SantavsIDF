@@ -2,6 +2,7 @@ import { angleOf } from '../core/math';
 import { type Device, EmpCanister, JammerPylon, Relay } from '../entities/devices';
 import { Drone } from '../entities/Drone';
 import type { Enemy } from '../entities/Enemy';
+import { FpvDrone } from '../entities/FpvDrone';
 import { ShieldOperator } from '../entities/ShieldOperator';
 import { TechSoldier } from '../entities/TechSoldier';
 import { TrainingDummy } from '../entities/TrainingDummy';
@@ -60,6 +61,27 @@ export function testEmpSetup(): { enemies: Enemy[]; devices: Device[] } {
       new Relay(spots.relay),
       new JammerPylon(spots.jammer),
     ],
+  };
+}
+
+/**
+ * The drone range (?sandbox=drones): Santa starts in a closed, roofless
+ * bunker that no soldier can see into or reach. A kamikaze drone comes in
+ * from the north; once it is gone, the two soldiers outside call a bomb
+ * drone on him. Smoke tests watch both and shoot them down.
+ */
+export function testDronesSetup(): { level: LevelGeometry; enemies: Enemy[] } {
+  const soldiers = [new TechSoldier({ x: 9, z: -7 }, angleOf({ x: -9, z: 7 })), new TechSoldier({ x: -9, z: -7 }, angleOf({ x: 9, z: 7 }))];
+  for (const soldier of soldiers) soldier.alert();
+  return {
+    level: {
+      width: 40,
+      depth: 30,
+      groundColor: 0x6f6a62,
+      spawn: { x: 0, z: 0 },
+      solids: [...perimeter(40, 30), wall(0, -3.3, 7.2, 0.6), wall(0, 3.3, 7.2, 0.6), wall(-3.3, 0, 0.6, 6), wall(3.3, 0, 0.6, 6)],
+    },
+    enemies: [...soldiers, new FpvDrone({ x: 0, z: -13 })],
   };
 }
 

@@ -3,26 +3,35 @@ import { gameSource, runPlay } from '../app/playLoop';
 import type { Device } from '../entities/devices';
 import type { Enemy } from '../entities/Enemy';
 import { Game } from '../game/Game';
-import { testArena, testArenaEnemies, testEmpSetup, testEncounterEnemies } from '../world/testArena';
+import type { LevelGeometry } from '../world/geometry';
+import { testArena, testArenaEnemies, testDronesSetup, testEmpSetup, testEncounterEnemies } from '../world/testArena';
 
-export const ARENA_VARIANTS = ['dummies', 'encounter', 'emp'] as const;
+export const ARENA_VARIANTS = ['dummies', 'encounter', 'emp', 'drones'] as const;
 export type ArenaVariant = (typeof ARENA_VARIANTS)[number];
 
-function arenaSetup(variant: ArenaVariant): { enemies: Enemy[]; devices: Device[] } {
+interface ArenaSetup {
+  level: LevelGeometry;
+  enemies: Enemy[];
+  devices: Device[];
+}
+
+function arenaSetup(variant: ArenaVariant): ArenaSetup {
   switch (variant) {
     case 'dummies':
-      return { enemies: testArenaEnemies(), devices: [] };
+      return { level: testArena(), enemies: testArenaEnemies(), devices: [] };
     case 'encounter':
-      return { enemies: testEncounterEnemies(), devices: [] };
+      return { level: testArena(), enemies: testEncounterEnemies(), devices: [] };
     case 'emp':
-      return testEmpSetup();
+      return { level: testArena(), ...testEmpSetup() };
+    case 'drones':
+      return { ...testDronesSetup(), devices: [] };
   }
 }
 
-/** The test yard: training dummies, a live enemy squad, or EMP devices. */
+/** The test yard: training dummies, a live enemy squad, EMP devices, or the drone range. */
 export function startArena(engine: Engine, variant: ArenaVariant): void {
-  const game = new Game(testArena());
-  const { enemies, devices } = arenaSetup(variant);
+  const { level, enemies, devices } = arenaSetup(variant);
+  const game = new Game(level);
   for (const enemy of enemies) game.addEnemy(enemy);
   for (const device of devices) game.addDevice(device);
   runPlay(engine, gameSource(game));

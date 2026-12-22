@@ -14,6 +14,7 @@ import { BlastView } from './BlastView';
 import { DomeCoreView, LauncherBatteryView, RadarTruckView } from './BossViews';
 import { type DeviceView, createDeviceView } from './DeviceViews';
 import { DroneView } from './DroneView';
+import { FpvDroneView } from './FpvDroneView';
 import { Effects } from './Effects';
 import { DummyView, type EnemyViewBase } from './EnemyViews';
 import { LevelGeometryView } from './geometryView';
@@ -193,6 +194,8 @@ function createEnemyView(enemy: Enemy, assets: AssetLibrary): EnemyViewBase {
       return new ShieldOperatorView(assets);
     case 'drone':
       return new DroneView(assets);
+    case 'fpvDrone':
+      return new FpvDroneView();
     case 'dummy':
       return new DummyView();
     case 'launcherBattery':

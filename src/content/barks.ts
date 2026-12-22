@@ -4,7 +4,7 @@
  */
 export type BarkKind = 'alert' | 'windup' | 'hurt' | 'shove' | 'shieldBroken' | 'bomb';
 
-export type BarkSpeaker = 'techSoldier' | 'shieldOperator' | 'drone';
+export type BarkSpeaker = 'techSoldier' | 'shieldOperator' | 'drone' | 'fpvDrone';
 
 export const BARKS: Record<BarkSpeaker, Partial<Record<BarkKind, readonly string[]>>> = {
   techSoldier: {
@@ -57,7 +57,23 @@ export const BARKS: Record<BarkSpeaker, Partial<Record<BarkKind, readonly string
       '[AUTOMATED] Precision munition released. Precision not guaranteed.',
     ],
   },
+  fpvDrone: {
+    alert: ['[AUTOMATED] One-way trip authorized.', '[AUTOMATED] Target selected. Reason: available.'],
+    windup: [
+      '[AUTOMATED] Locking on. No one is pressing a button.',
+      '[AUTOMATED] Terminal guidance on. Accountability off.',
+    ],
+  },
 };
+
+/** What a squad says on the radio when it calls a drone on a Santa it cannot see. Santa listens in. */
+export const DRONE_CALLS: readonly string[] = [
+  "He's behind cover. Send the drone.",
+  'Lost visual. The drone never needs one.',
+  'Requesting air support. The press release is already written.',
+  'Target is hiding. Flatten whatever he is hiding behind.',
+  'He went quiet. Send the drone, then the statement.',
+];
 
 /** How likely each kind of bark is to be spoken when its moment comes (rate limits still apply). */
 export const BARK_CHANCE: Record<BarkKind, number> = {

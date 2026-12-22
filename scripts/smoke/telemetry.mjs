@@ -32,7 +32,8 @@ export async function reportPlay(page, label, cheatHealed) {
   console.log(
     `  ${label}: ${minutes.toFixed(1)} min of play, ${damage} damage taken (${Math.round(damage / minutes)} a minute), ` +
       `${t.counts.pickup ?? 0} cookies eaten, ${Math.round(cheatHealed)} blood from the test cheat, ` +
-      `${t.counts.enemyKilled ?? 0} kills, ${t.counts.santaDied ?? 0} deaths, ${t.cheated} deaths cancelled by the test cheat, ` +
+      `${t.counts.enemyKilled ?? 0} kills, ${t.counts.droneCalled ?? 0} drones called, ` +
+      `${t.counts.santaDied ?? 0} deaths, ${t.cheated} deaths cancelled by the test cheat, ` +
       `simulation step p95 ${t.step.p95.toFixed(2)} ms`,
   );
 }

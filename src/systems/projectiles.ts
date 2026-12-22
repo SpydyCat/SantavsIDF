@@ -1,4 +1,4 @@
-import { type Vec2, add, length, lerpVec, normalize, scale } from '../core/math';
+import { type Vec2, add, dot, length, lerpVec, normalize, scale, sub } from '../core/math';
 import type { Rng } from '../core/random';
 import { type Strike, sideOf, zoneAt } from '../entities/body';
 import type { Device } from '../entities/devices';
@@ -100,9 +100,11 @@ interface Target {
 
 /**
  * Nearest body on the projectile's path this step, before anything that
- * stops it. A round only strikes a body where its height meets one (over the
- * head or beside it, it flies on). Enemy shots only hit Santa; Santa's hit
- * enemies and shootable devices. Presents hit whatever they touch.
+ * stops it. A round only strikes a body where its height meets one, measured
+ * where it crosses the body's center line (over the head or beside it, it
+ * flies on; a steep climb still reaches a drone right overhead). Enemy shots
+ * only hit Santa; Santa's hit enemies and shootable devices. Presents hit
+ * whatever they touch.
  */
 function firstTarget(p: Projectile, next: Vec2, maxT: number, run: number, world: ProjectileWorld): Target | null {
   const dir = normalize(p.vel);
@@ -110,7 +112,8 @@ function firstTarget(p: Projectile, next: Vec2, maxT: number, run: number, world
   const consider = (center: Vec2, radius: number, strikeAt: (height: number, side: number) => Strike | null, found: Omit<Target, 't' | 'strike'>, facing = 0) => {
     const t = segmentCircleT(p.pos, next, center, radius + p.radius);
     if (t === null || t > maxT || (best !== null && t >= best.t)) return;
-    const strike = p.caliber ? strikeAt(p.height + p.slope * run * t, sideOf(p.pos, dir, center, radius, facing)) : 'hull';
+    const along = Math.max(run * t, dot(sub(center, p.pos), dir));
+    const strike = p.caliber ? strikeAt(p.height + p.slope * along, sideOf(p.pos, dir, center, radius, facing)) : 'hull';
     if (strike) best = { t, strike, ...found };
   };
 

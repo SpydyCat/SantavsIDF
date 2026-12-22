@@ -389,6 +389,73 @@ export const scenarios = [
       await shot('emp-jammer-down');
     },
   },
+  {
+    // M16: the drone range (src/world/testArena.ts testDronesSetup). Santa sits in a closed bunker. A kamikaze
+    // drone locks on and is shot at; then the soldiers outside, who cannot see him, radio for a bomb drone,
+    // which flies over the walls, drops, and is shot down overhead.
+    name: 'drones',
+    query: '?sandbox=drones',
+    async run({ page, assert, waitSteps, shot }) {
+      const game = () => page.evaluate(() => ({
+        santa: window.__game.santa(),
+        enemies: window.__game.enemies(),
+        blasts: window.__game.blasts(),
+        radio: window.__game.radioLine(),
+        counts: window.__game.eventCounts(),
+        offscreen: window.__game.offscreenAttacks(),
+      }));
+      const waitFor = (fn, what, timeout = 20_000) =>
+        page.waitForFunction(fn, null, { timeout, polling: 16 }).catch(() => {
+          throw new Error(`timed out waiting for ${what}`);
+        });
+      const pointAt = async (x, z) => {
+        const p = await page.evaluate(([wx, wz]) => window.__game.toScreen(wx, wz), [x, z]);
+        await page.mouse.move(p.x, p.y);
+      };
+      /** Holds fire on the first enemy of `type` until none is left. */
+      const shootDown = async (type, timeout) => {
+        await page.mouse.down();
+        try {
+          const deadline = Date.now() + timeout;
+          while (Date.now() < deadline) {
+            const target = (await game()).enemies.find((e) => e.type === type);
+            if (!target) return;
+            await pointAt(target.x, target.z);
+            await waitSteps(2);
+          }
+          throw new Error(`could not shoot down the ${type}`);
+        } finally {
+          await page.mouse.up();
+        }
+      };
+      await page.evaluate(() => window.__game.undying(true));
+
+      // 1. The kamikaze drone locks on: a red line and a whine, from on screen. Santa opens fire.
+      await waitFor(() => window.__game.enemies().some((e) => e.type === 'fpvDrone' && e.state === 'lock'), 'the kamikaze drone to lock on');
+      await shot('drones-fpv-lock');
+      await shootDown('fpvDrone', 10_000);
+      let state = await game();
+      const downed = (state.counts.enemyKilled ?? 0) > 0;
+      console.log(`  kamikaze drone ${downed ? 'shot down' : 'dived before it was shot'}`);
+
+      // 2. With it gone, the soldiers outside, who cannot see Santa, radio for a bomb drone.
+      await waitFor(() => window.__game.radioLine() !== null, 'a squad to radio for a drone', 15_000);
+      state = await game();
+      assert(state.counts.droneCalled === 1, `expected one drone call, got ${state.counts.droneCalled}`);
+      assert(state.enemies.some((e) => e.type === 'drone'), 'the called drone should be in the air');
+      await shot('drones-radio');
+
+      // 3. It flies over the walls and drops on him; Santa shoots it down overhead.
+      await waitFor(() => window.__game.blasts() > 0, 'the called drone to drop its bomb', 15_000);
+      await shot('drones-bomb');
+      await shootDown('drone', 15_000);
+      state = await game();
+      assert(!state.enemies.some((e) => e.type === 'drone'), 'the bomb drone should be shot down');
+      assert(state.offscreen === 0, `${state.offscreen} attack(s) started off screen`);
+      await waitSteps(30);
+      await shot('drones-clear');
+    },
+  },
   levelRespawn,
   levelRun,
   bossRespawn,
