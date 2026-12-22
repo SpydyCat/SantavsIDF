@@ -1,6 +1,6 @@
 // Performance check: serves the production build, opens it in the locally
 // installed Chrome on the real GPU (the smoke tests use a software renderer),
-// fights the two busiest scenes for a while and reports frame times.
+// fights the busiest scenes for a while and reports frame times.
 // Run it on an otherwise idle machine: `npm run perf`.
 //
 // Headless Chrome paces frames unevenly even on an empty page (intervals of
@@ -23,8 +23,14 @@ const scenes = [
   // A baseline: the empty test yard with nothing driving the page, to show what the browser itself allows.
   { name: 'Baseline: idle test yard', query: '?sandbox=dummies', drive: idle },
   { name: 'EMP squad (encounter)', query: '?sandbox=encounter', drive: fight },
+  { name: 'EMP level: the breach into the container yard', query: '?level=emp', drive: advance },
   { name: 'THE IRON DOME, phase 1', query: '?boss=iron-dome', drive: fight },
 ];
+
+/** Where the level scene walks to: relay A, through the breach fight and the densest part of the yard. */
+const RELAY_A = { x: -15, z: 25.4 };
+/** Below this, a direction's component does not press its key (as in the smoke autopilot). */
+const KEY_THRESHOLD = 0.38;
 
 const server = await preview({ preview: { port: 4174, strictPort: false, open: false }, logLevel: 'warn' });
 const url = server.resolvedUrls?.local[0];
@@ -89,6 +95,42 @@ async function fight(page, ms) {
   }
   if (held) await page.keyboard.up(held);
   await page.mouse.up();
+}
+
+/** Walks the level toward relay A along the game's own path, holding fire on the nearest enemy, health topped up. */
+async function advance(page, ms) {
+  const held = new Set();
+  const hold = async (key, on) => {
+    if (on === held.has(key)) return;
+    if (on) held.add(key);
+    else held.delete(key);
+    await (on ? page.keyboard.down(key) : page.keyboard.up(key));
+  };
+  await page.mouse.down();
+  const end = Date.now() + ms;
+  try {
+    while (Date.now() < end) {
+      const plan = await page.evaluate(([x, z]) => {
+        const game = window.__game;
+        if (game.santa().hp < 60) game.heal();
+        const santa = game.santa();
+        const enemies = game.enemies();
+        enemies.sort((a, b) => Math.hypot(a.x - santa.x, a.z - santa.z) - Math.hypot(b.x - santa.x, b.z - santa.z));
+        const e = enemies[0];
+        return { dir: game.pathDirection(x, z), target: e ? game.toScreen(e.x, e.z) : null };
+      }, [RELAY_A.x, RELAY_A.z]);
+      const dir = plan.dir;
+      await hold('KeyD', !!dir && dir.x > KEY_THRESHOLD);
+      await hold('KeyA', !!dir && dir.x < -KEY_THRESHOLD);
+      await hold('KeyS', !!dir && dir.z > KEY_THRESHOLD);
+      await hold('KeyW', !!dir && dir.z < -KEY_THRESHOLD);
+      if (plan.target) await page.mouse.move(plan.target.x, plan.target.y);
+      await page.waitForTimeout(50);
+    }
+  } finally {
+    for (const key of [...held]) await hold(key, false);
+    await page.mouse.up();
+  }
 }
 
 function judge(perf) {

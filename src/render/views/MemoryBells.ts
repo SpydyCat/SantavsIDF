@@ -1,6 +1,7 @@
 import { Group, Mesh, MeshBasicMaterial, type Scene, SphereGeometry } from 'three';
 import type { AssetLibrary } from '../../assets/AssetLibrary';
 import type { MemoryItem } from '../../game/level';
+import { noOutline } from '../toon';
 
 const RUDOLPH_RED = 0xff4a3d;
 const noseGeometry = new SphereGeometry(0.16, 16, 12);
@@ -20,7 +21,7 @@ export class MemoryBells {
       bell.add(assets.instance('memoryBell'));
       const nose = new Mesh(noseGeometry, this.noseMaterial);
       nose.position.set(0.35, 0.15, 0);
-      nose.userData.outlineParameters = { visible: false };
+      noOutline(nose);
       bell.add(nose);
       bell.position.set(memory.at.x, 0.4, memory.at.z);
       this.root.add(bell);

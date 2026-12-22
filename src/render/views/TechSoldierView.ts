@@ -6,6 +6,7 @@ import { TechSoldier } from '../../entities/TechSoldier';
 import { SHOT_HEIGHT } from '../../game/aim';
 import { Animator } from '../Animator';
 import { EnemyViewBase } from './EnemyViews';
+import { noOutline } from '../toon';
 
 /** Clip names in Quaternius' "Character Soldier". */
 const CLIP = {
@@ -52,7 +53,7 @@ export class TechSoldierView extends EnemyViewBase {
     this.animator.play(CLIP.idle);
 
     for (const mesh of [this.laser, this.laserDot, this.muzzleFlash]) {
-      mesh.userData.outlineParameters = { visible: false };
+      noOutline(mesh);
       mesh.visible = false;
       this.body.add(mesh);
     }

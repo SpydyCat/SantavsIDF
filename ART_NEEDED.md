@@ -23,7 +23,8 @@ Art the game wants but that could not be found under an acceptable license (CC0 
 | **Drone bomb** | Small Drone's dropped bomb | A plain dark sphere drawn in code. | A small finned bomb or grenade. |
 | **Server racks** | EMP level interiors | Kenney and Quaternius computers (CC0). | Low-poly server racks with blinking lights and no brand logos. |
 | **Radar mast** | The EMP level's objective (and THE IRON DOME's surroundings) | Quaternius' "Roof Radar" (CC0) scaled up to 5 m. | A tall radar tower with a rotating dish and a base Santa can plant a device on. |
-| **Compound buildings** | EMP level walls and the comms building | Plain concrete boxes drawn in code. | Modular low-poly military buildings: walls with doors and windows, rooftop clutter, PA speakers. |
+| **Compound buildings** | EMP level walls, the comms building and the press office | Plain concrete boxes drawn in code. | Modular low-poly military buildings: walls with doors and windows, rooftop clutter, PA speakers. |
+| **Parked vehicles** | EMP level: the approach road and the motor pool | J-Toastie's "M939 Truck" (CC-BY), the same model as the boss's radar truck. | A few different military vehicles (a jeep, an APC, a fuel truck) so the motor pool isn't one truck repeated. |
 | **Rudolph memory item** | The 3 memory collectibles per level | Quaternius' "Bell" (CC0) with a small glowing red sphere for the nose. | A sleigh bell on a strip of Rudolph's harness, or another keepsake that reads as his. |
 | **EMP devices** | EMP canister, jammer pylon, relay node (EMP level) | Quaternius' "Battery" with its cap recolored cyan, Quaternius' "Roof Antenna", Kenney's "Wireless Machine" (all CC0). Status lights and telegraph rings are drawn in code. | A matching set: a chunky glowing EMP canister, a jammer mast with dishes, a relay cabinet with antennas. |
 

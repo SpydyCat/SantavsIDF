@@ -1,4 +1,5 @@
 import { CircleGeometry, Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three';
+import { noOutline } from '../toon';
 
 const ringGeometry = new RingGeometry(0.94, 1, 64).rotateX(-Math.PI / 2);
 const fillGeometry = new CircleGeometry(1, 64).rotateX(-Math.PI / 2);
@@ -22,7 +23,7 @@ export class TelegraphRing {
     this.ring.position.y = 0.04;
     this.fill.position.y = 0.03;
     for (const mesh of [this.ring, this.fill]) {
-      mesh.userData.outlineParameters = { visible: false };
+      noOutline(mesh);
       mesh.renderOrder = 1;
     }
     this.root.add(this.ring, this.fill);

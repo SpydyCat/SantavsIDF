@@ -20,11 +20,19 @@ const solids: Solid[] = [
   // South: where Santa comes in.
   prop('sandbags', -6, 8.5, 2.48, 0.8, 1),
   prop('sandbags', 6, 8.5, 2.48, 0.8, 1),
+  prop('barrierLarge', -10.5, 8, 2.8, 0.3, 1.2),
+  prop('barrierLarge', 10.5, 8, 2.8, 0.3, 1.2),
+  crate(-3, 13.5, 1.2, 'crateB'),
+  crate(3, 13.5, 1.2),
   prop('containerSmall', -15.5, 10, 2.47, 2.35, 2.4),
   prop('containerSmall', 15.5, 10, 2.47, 2.35, 2.4),
-  // Flanks, outside the loop.
+  // Flanks, outside the loop: somewhere to break the radar's line of sight.
+  prop('sandbags', -15.5, 2.5, 0.8, 2.48, 1),
+  prop('sandbags', 15.5, 2.5, 0.8, 2.48, 1),
   prop('barrierLarge', -14.5, -4, 2.8, 0.3, 1.2),
   prop('barrierLarge', 14.5, -4, 2.8, 0.3, 1.2),
+  crate(-15.5, -9.5, 1.2, 'crateC'),
+  crate(15.5, -9.5, 1.2, 'crateC'),
   // North corners.
   prop('guardTower', -16.5, -14.5, 1.95, 1.95, 5),
   prop('guardTower', 16.5, -14.5, 1.95, 1.95, 5),

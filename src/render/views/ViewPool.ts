@@ -24,18 +24,26 @@ export class ViewPool<T extends { readonly id: number }, V extends EntityView> {
     private readonly create: (entity: T) => V,
   ) {}
 
-  /** `dt` (real seconds since the last frame) drives the leaving animations. */
-  sync(entities: readonly T[], update: (view: V, entity: T) => void, dt = 0): void {
+  /**
+   * `dt` (real seconds since the last frame) drives the leaving animations.
+   * Entities that fail `near` keep their view out of the scene and un-updated
+   * (it is only created once they come near), so far-off ones cost nothing.
+   */
+  sync(entities: readonly T[], update: (view: V, entity: T) => void, dt = 0, near?: (entity: T) => boolean): void {
     const seen = new Set<number>();
     for (const entity of entities) {
+      seen.add(entity.id);
       let view = this.views.get(entity.id);
+      if (near && !near(entity)) {
+        if (view?.root.parent) this.parent.remove(view.root);
+        continue;
+      }
       if (!view) {
         view = this.create(entity);
-        this.parent.add(view.root);
         this.views.set(entity.id, view);
       }
+      if (!view.root.parent) this.parent.add(view.root);
       update(view, entity);
-      seen.add(entity.id);
     }
     for (const [id, view] of this.views) {
       if (seen.has(id)) continue;

@@ -4,6 +4,7 @@ import { SHOT_HEIGHT } from '../../game/aim';
 import { INTERCEPTOR, type Interceptor } from '../../systems/interception';
 import { makeMissile } from './missile';
 import type { EntityView } from './ViewPool';
+import { noOutline } from '../toon';
 
 const trailGeometry = new BoxGeometry(0.05, 0.05, 1.4).translate(0, 0, -0.95);
 const trailMaterial = new MeshBasicMaterial({ color: 0xf4efe6, transparent: true, opacity: 0.55, depthWrite: false });
@@ -17,7 +18,7 @@ export class InterceptorView implements EntityView {
 
   constructor() {
     const trail = new Mesh(trailGeometry, trailMaterial);
-    trail.userData.outlineParameters = { visible: false };
+    noOutline(trail);
     this.root.add(makeMissile(0.6, 0xf2f2f2, 0x4cc9ff), trail);
   }
 

@@ -1,4 +1,5 @@
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
+import { noOutline } from '../toon';
 
 const SPARK_COUNT = 10;
 /** How often the sparks jump to new places, per second. */
@@ -20,7 +21,7 @@ export class ScrambleSparks {
   ) {
     for (let i = 0; i < SPARK_COUNT; i++) {
       const spark = new Mesh(sparkGeometry, sparkMaterial);
-      spark.userData.outlineParameters = { visible: false };
+      noOutline(spark);
       this.root.add(spark);
     }
     this.root.visible = false;

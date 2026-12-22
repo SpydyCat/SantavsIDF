@@ -34,6 +34,16 @@ function spots(): { name: string; at: Vec2; radius: number }[] {
 
 const behindGate = (p: Vec2) => p.z < -37;
 
+/** No spot Santa can reach is further than this from cover (Design Doc §4.4: no long empty runs). */
+const COVER_REACH = 5;
+
+/** What Santa can hide behind: every solid except fences (see-through), the gate (it opens) and the outer walls. */
+function coverBoxes(): typeof allBoxes {
+  const inside = (b: (typeof allBoxes)[number]) =>
+    b.maxX > -geometry.width / 2 && b.minX < geometry.width / 2 && b.maxZ > -geometry.depth / 2 && b.minZ < geometry.depth / 2;
+  return geometry.solids.filter((s) => s.style !== 'fence' && !s.gate).map((s) => s.box).filter(inside);
+}
+
 describe('EMP level data', () => {
   it('has unique ids', () => {
     const unique = (ids: string[]) => new Set(ids).size === ids.length;
@@ -70,6 +80,18 @@ describe('EMP level data', () => {
   it('can reach every spot once the gate is open', () => {
     const open = stepsFromSpawn(openBoxes);
     for (const spot of spots()) expect(open(spot.at), `${spot.name} unreachable`).toBeGreaterThanOrEqual(0);
+  });
+
+  it('keeps cover within a few steps of every spot Santa can reach', () => {
+    const open = stepsFromSpawn(openBoxes);
+    const cover = coverBoxes();
+    for (let z = -geometry.depth / 2 + 0.5; z < geometry.depth / 2; z++) {
+      for (let x = -geometry.width / 2 + 0.5; x < geometry.width / 2; x++) {
+        if (open({ x, z }) < 0) continue;
+        const nearest = Math.min(...cover.map((b) => Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ))));
+        expect(nearest, `(${x}, ${z}) is ${nearest.toFixed(1)} from cover`).toBeLessThanOrEqual(COVER_REACH);
+      }
+    }
   });
 
   it('respawns Santa inside each checkpoint zone, in level order', () => {

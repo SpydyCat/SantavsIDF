@@ -390,13 +390,58 @@ Playtest feedback (2026-12-21): "give santa a rifle to fight the IDF, bad adults
 
 Playtest feedback (2026-12-21): "make the levels more dense." Decision: more cover and more enemies, as Design Doc §4.4 asks for (tight streets, cover, rooftops and interiors; no long empty runs).
 
-**How (outline; detailed when M13 is done, since the rifle changes how fights play):**
+**How:**
 
-- Rework the EMP level's layout: tighter routes, more walls, buildings and crates, interior rooms, and shorter empty stretches.
-- More and bigger squads per encounter, tuned against the rifle.
-- More cover in THE IRON DOME's arena.
-- Every fight stays on screen, and the autopilots and smoke runs keep passing.
+- **Layout rules.**
+  - Walls and containers line the route into streets 10 to 16 units wide, with low cover (sandbags, barriers, crates) in the streets.
+  - Nothing Santa can walk behind is taller than 2.6, so the 55° camera never hides him behind a wall for more than a step or two.
+  - Relays, the plant site, checkpoints, memories and signs stay where they are, so the PA lines, the signs and the smoke route still fit.
+- **The EMP level, section by section** (`src/content/levels/emp.ts`):
+  - **Breach:** a chicane of barriers and parked vehicles on the approach road, so the first screen already has cover.
+  - **Container yard:** rows of containers that make aisles, cover in the central street, and an east bay closed off by containers.
+  - **Comms block:** a second interior, a PR office on the west side with the carrots memory inside, and cover between the two buildings.
+  - **Motor pool:** parked trucks (the M939 model already in the game) in rows.
+  - **Radar plaza:** more cover around the mast for the defend phase, without closing the paths the waves use.
+- **Encounters.** Bigger squads with more Shield Operators and drones mixed in, plus a squad in the stretch that had none (between the yard and the comms block). Enemies start in cover, facing the way Santa comes in. Bigger defend waves.
+- **A density rule (unit test).** Every spot Santa can reach is close to cover: anything solid except fences, the gate and the outer walls. The old layout fails it. Some spots are 14 units from any cover, and 20% are more than 5 units away.
+- **THE IRON DOME.** More cover south of the truck's loop and on the flanks, so phase 2's "break line of sight" has more options. The loop stays clear (existing test).
+- **Left over from M13.** Six more views set the "no outline" flag on the mesh instead of its material: the gate, the interceptor trail, the memory bell's nose, the scramble sparks, the laser sight and the telegraph rings. Route them through `noOutline()`.
+- **Perf.** A new perf scene in the EMP level (the breach and the container yard), to check that the denser layout still holds 60 fps.
+- **Smoke.** The level and boss autopilots still finish, and the run reports how much harder the level got (damage taken, cheat heals).
 
-- [ ] Denser EMP layout
-- [ ] More and bigger encounters
-- [ ] More cover in the boss arena
+- [x] Denser EMP layout
+- [x] More and bigger encounters
+- [x] Density rule (unit test)
+- [x] More cover in the boss arena
+- [x] Outline flag fixes left over from M13
+- [x] Perf scene for the level
+
+**Built:**
+
+- **Layout.** The EMP level has 118 solids, up from 58.
+  - **Breach:** two parked trucks and a container on the approach road, with barriers, sandbags and crates in a chicane.
+  - **Container yard:** eight containers (six before) make the aisles and close off the east bay. Sandbags, crates and a barrier fill the central street.
+  - **Comms block:** the press office is a second interior on the west side. Its walls take in the carrots memory and the dish that stood there, plus two new server banks, and a sign: "PRESS OFFICE · Death tolls pre-rounded down for your convenience". Sandbags, barriers and crates fill the courtyard between the two buildings.
+  - **Motor pool:** three parked trucks, two side by side in the middle and one across the east lane, plus another container and more crates.
+  - **Radar plaza:** barriers, two more pairs of containers and crates around the mast. The waves' paths stay open.
+- **Encounters.** 29 enemies in 6 encounters, up from 16 in 5: 17 Tech Soldiers, 5 Shield Operators, 7 drones. The defend waves have 11 enemies, up from 8 (3, 4 and 4), and two of them come in from new flank points west and east of the plaza.
+  - **Deviation from the plan:** the new squad (two soldiers and a drone) is in the courtyard at the north end of the comms block, by the way into the motor pool, not between the yard and the comms block.
+- **Density rule** (`tests/empLevel.test.ts`). Every spot Santa can reach is within 5 units of cover. The worst spot is now 4.86 units away; on the old layout it was 13.7, and the test fails there.
+- **THE IRON DOME.** 18 pieces of cover, up from 10: barriers and crates in the south, sandbags and crates on the flanks. The truck's loop stays clear.
+- **Outline fix.** The six views listed above now go through `noOutline()`. Only `toon.ts` and `Effects.ts`, which build the materials themselves, still set the flag directly.
+- **Performance.** At first the denser level missed the budget: 8.5 ms of CPU work at p95, from 309 draw calls and far more objects for three.js and the outline pass to walk each frame. Three changes fixed it:
+  - **Merged props.** Every static prop in a 12-unit band of the level is merged into one mesh per material (`src/render/mergeMeshes.ts`). Trucks, barriers, server banks and dishes are also merged at load (`merge` in the model manifest).
+  - **Bands near the camera.** Only the bands near the camera are in the scene, and their matrices are computed once.
+  - **Distant views.** Enemies and devices more than 32 units from Santa have their views taken out of the scene.
+  - **Freed on exit.** A level's geometry is now freed when the level ends. Before, it was only taken out of the scene.
+
+  The new perf scene walks from the breach into the container yard, shooting. It measures draw p50 4.0 ms and p95 5.5 ms, with 271 draw calls and 0 missed refreshes. The other scenes still hold 60 fps.
+- **Difficulty**, from the level autopilot, which never takes cover or dodges:
+
+  | Measure | Before | After |
+  | ----- | ----- | ----- |
+  | Kills | 24 | 39 |
+  | Damage taken a minute | 31 | 43–85 (varies by run) |
+  | Test-cheat health a run | 48 | 44–165 |
+
+  A person using the new cover should take much less.

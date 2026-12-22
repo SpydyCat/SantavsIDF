@@ -170,7 +170,7 @@ export const levelRespawn = {
     assert(Math.hypot(after.x, after.z - 55) < 1, `Santa should respawn at the breach checkpoint, got ${after.x}, ${after.z}`);
     assert(level.step === 'relays' && level.checkpoint === 'breach', `unexpected level state ${JSON.stringify(level)}`);
     assert(
-      guards.length === 2 && guards.every((g) => g.hp === 45),
+      guards.length === 3 && guards.every((g) => g.hp === 45),
       `the uncleared breach guards should be back at full health: ${JSON.stringify(guards)}`,
     );
     const lines = await page.evaluate(() => window.__game.announcements());

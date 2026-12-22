@@ -13,6 +13,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { mergeByMaterial } from '../render/mergeMeshes';
 import { toonGradient } from '../render/toon';
 import { MODELS, type ModelKey, type ModelSpec } from './manifest';
 
@@ -98,12 +99,13 @@ function normalize(scene: Group, clips: AnimationClip[], spec: ModelSpec): Loade
   scene.updateMatrixWorld(true);
 
   const template = new Group();
-  template.add(scene);
   let skinned = false;
   scene.traverse((o) => {
     if (o instanceof SkinnedMesh) skinned = true;
   });
-  return { template, clips, skinned, size: box.getSize(new Vector3()) };
+  if (spec.merge && (skinned || clips.length > 0)) throw new Error(`Model ${spec.path} is animated and cannot be merged`);
+  template.add(scene);
+  return { template: spec.merge ? mergeByMaterial(template) : template, clips, skinned, size: box.getSize(new Vector3()) };
 }
 
 /** Swaps every material for a toon material with the same color, texture and transparency. */

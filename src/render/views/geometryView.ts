@@ -1,29 +1,126 @@
-import { BoxGeometry, Group, Mesh, type Object3D, PlaneGeometry } from 'three';
+import { BoxGeometry, Group, type Material, Mesh, type MeshToonMaterial, type Object3D, PlaneGeometry } from 'three';
 import type { AssetLibrary } from '../../assets/AssetLibrary';
 import type { ModelKey } from '../../assets/manifest';
 import type { LevelGeometry, Solid } from '../../world/geometry';
-import { toonMaterial } from '../toon';
+import { mergeByMaterial } from '../mergeMeshes';
+import { noOutline, toonMaterial } from '../toon';
 
-/** Builds the ground and every solid of a level. Returns one group so the level can be removed in one go. */
-export function buildGeometryView(level: LevelGeometry, assets: AssetLibrary): Group {
-  const group = new Group();
-  group.name = 'level-geometry';
+/** Depth (world units along Z) of one band of level geometry. */
+const BAND_DEPTH = 12;
+/**
+ * How far from the camera's focus a band stays in the scene: further north
+ * (-Z, the top of the screen, which the tilted camera sees more of) than south.
+ * Both reach well past the screen's edges, so nothing pops in where it can be seen.
+ */
+const NORTH_REACH = 30;
+const SOUTH_REACH = 22;
 
-  const ground = new Mesh(new PlaneGeometry(level.width, level.depth), toonMaterial(level.groundColor));
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  group.add(ground);
-
-  for (const solid of level.solids) {
-    if (solid.style === 'gate') group.add(gateMesh(solid));
-    else if (!solid.model) group.add(boxMesh(solid));
-    else if (solid.style === 'fence') group.add(fenceRow(solid, solid.model, assets));
-    else group.add(fittedModel(solid, solid.model, assets));
-  }
-  return group;
+interface Band {
+  group: Group;
+  minZ: number;
+  maxZ: number;
 }
 
-function boxMesh(solid: Solid): Mesh {
+/**
+ * The ground and every solid of a level, split into bands along Z. Only the
+ * bands near the camera sit in the scene, so a long, dense level costs no
+ * more per frame than the part of it on screen.
+ */
+export class LevelGeometryView {
+  readonly root = new Group();
+  /** The force-field gate meshes, tagged with their gate id. */
+  readonly gates: Object3D[] = [];
+  private readonly bands: Band[] = [];
+  private readonly ground: Mesh;
+  /** Materials made for this level alone; the models' materials belong to the asset library. */
+  private readonly ownMaterials: Material[] = [];
+
+  constructor(level: LevelGeometry, assets: AssetLibrary) {
+    this.root.name = 'level-geometry';
+    const groundMaterial = toonMaterial(level.groundColor);
+    this.ownMaterials.push(groundMaterial);
+    const ground = new Mesh(new PlaneGeometry(level.width, level.depth), groundMaterial);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    this.ground = ground;
+    this.root.add(ground);
+
+    const byIndex = new Map<number, Band>();
+    const statics = new Map<Band, Group>();
+    for (const solid of level.solids) {
+      const { box } = solid;
+      const index = Math.floor((box.minZ + box.maxZ) / 2 / BAND_DEPTH);
+      let band = byIndex.get(index);
+      if (!band) {
+        band = { group: new Group(), minZ: box.minZ, maxZ: box.maxZ };
+        byIndex.set(index, band);
+        this.bands.push(band);
+      }
+      band.minZ = Math.min(band.minZ, box.minZ);
+      band.maxZ = Math.max(band.maxZ, box.maxZ);
+      const mesh = this.solidObject(solid, assets);
+      if (solid.gate) {
+        this.gates.push(mesh);
+        band.group.add(mesh);
+        continue;
+      }
+      let group = statics.get(band);
+      if (!group) {
+        group = new Group();
+        statics.set(band, group);
+      }
+      group.add(mesh);
+    }
+    // Everything but the gates (which switch off) is merged into one mesh per material per band.
+    for (const [band, group] of statics) band.group.add(mergeByMaterial(group));
+    freeze(ground);
+    for (const band of this.bands) freeze(band.group);
+  }
+
+  /** Keeps only the bands within reach of `focusZ` in the scene. */
+  update(focusZ: number): void {
+    for (const band of this.bands) {
+      const near = band.maxZ > focusZ - NORTH_REACH && band.minZ < focusZ + SOUTH_REACH;
+      if (near && !band.group.parent) this.root.add(band.group);
+      else if (!near && band.group.parent) this.root.remove(band.group);
+    }
+  }
+
+  /** Frees the GPU buffers: every geometry here was built for this level (merged or boxed). */
+  dispose(): void {
+    for (const object of [this.ground, ...this.bands.map((band) => band.group)]) {
+      object.traverse((o) => {
+        if (o instanceof Mesh) o.geometry.dispose();
+      });
+    }
+    for (const material of this.ownMaterials) material.dispose();
+  }
+
+  private solidObject(solid: Solid, assets: AssetLibrary): Object3D {
+    if (solid.style === 'gate' || !solid.model) {
+      const mesh = solid.style === 'gate' ? gateMesh(solid) : boxMesh(solid);
+      this.ownMaterials.push(mesh.material);
+      return mesh;
+    }
+    if (solid.style === 'fence') return fenceRow(solid, solid.model, assets);
+    return fittedModel(solid, solid.model, assets);
+  }
+}
+
+/**
+ * Level geometry never moves (gates only switch visibility): compute its
+ * matrices once and leave it out of every frame's matrix update. Its parent
+ * (the world's root) never moves either.
+ */
+function freeze(object: Object3D): void {
+  object.updateMatrixWorld(true);
+  object.traverse((o) => {
+    o.matrixAutoUpdate = false;
+    o.matrixWorldAutoUpdate = false;
+  });
+}
+
+function boxMesh(solid: Solid): Mesh<BoxGeometry, MeshToonMaterial> {
   const { box } = solid;
   const width = box.maxX - box.minX;
   const depth = box.maxZ - box.minZ;
@@ -37,7 +134,7 @@ function boxMesh(solid: Solid): Mesh {
 }
 
 /** A see-through glowing force field, tagged with its gate id so it can be switched off. */
-function gateMesh(solid: Solid): Mesh {
+function gateMesh(solid: Solid): Mesh<BoxGeometry, MeshToonMaterial> {
   const { box } = solid;
   const material = toonMaterial(solid.color, {
     emissive: solid.color,
@@ -48,7 +145,7 @@ function gateMesh(solid: Solid): Mesh {
   const mesh = new Mesh(new BoxGeometry(box.maxX - box.minX, solid.height, box.maxZ - box.minZ), material);
   mesh.position.set((box.minX + box.maxX) / 2, solid.height / 2, (box.minZ + box.maxZ) / 2);
   mesh.userData.gate = solid.gate;
-  mesh.userData.outlineParameters = { visible: false };
+  noOutline(mesh);
   return mesh;
 }
 

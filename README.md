@@ -29,7 +29,7 @@ npm run preview    # serve the production build
 npm run typecheck  # strict TypeScript, no emit
 npm test           # unit tests
 npm run smoke      # builds, plays the game in headless Chrome (including the whole slice, start to finish), fails on console errors, saves screenshots to smoke-output/
-npm run perf       # builds, plays the two busiest fights on the real GPU and reports frame times
+npm run perf       # builds, plays the busiest fights and the densest stretch of the level on the real GPU, and reports frame times
 ```
 
 `npm run smoke -- encounter boss` runs only the smoke scenarios named. `npm run check` runs the typecheck, the unit tests and the smoke tests. `npm run perf` is separate because its results depend on the machine.

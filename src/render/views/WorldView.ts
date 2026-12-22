@@ -1,5 +1,6 @@
 import { Group, type Object3D, type Scene } from 'three';
 import type { AssetLibrary } from '../../assets/AssetLibrary';
+import { type Vec2, distance } from '../../core/math';
 import type { Blast } from '../../entities/Blast';
 import type { Device } from '../../entities/devices';
 import type { Enemy } from '../../entities/Enemy';
@@ -15,7 +16,7 @@ import { type DeviceView, createDeviceView } from './DeviceViews';
 import { DroneView } from './DroneView';
 import { Effects } from './Effects';
 import { DummyView, type EnemyViewBase } from './EnemyViews';
-import { buildGeometryView } from './geometryView';
+import { LevelGeometryView } from './geometryView';
 import { HookView } from './HookView';
 import { InterceptorView } from './InterceptorView';
 import { PickupView } from './PickupView';
@@ -24,6 +25,13 @@ import { SantaView } from './SantaView';
 import { ShieldOperatorView, riotShield } from './ShieldOperatorView';
 import { TechSoldierView } from './TechSoldierView';
 import { ViewPool } from './ViewPool';
+
+/**
+ * Enemies and devices further than this from Santa have their views taken out
+ * of the scene: well past the screen's edges (about 26 × 16 units around him),
+ * so nothing appears or freezes where it can be seen.
+ */
+const VIEW_REACH = 32;
 
 /** Draws one Game: level geometry, Santa, enemies, projectiles, pickups, the hook and effects. */
 export class WorldView {
@@ -37,6 +45,7 @@ export class WorldView {
   private readonly blasts: ViewPool<Blast, BlastView>;
   private readonly devices: ViewPool<Device, DeviceView>;
   private readonly interceptors: ViewPool<Interceptor, InterceptorView>;
+  private readonly geometry: LevelGeometryView;
   private readonly gates: Object3D[] = [];
   /** The Game drawn last frame; a level swaps in a new one when Santa respawns. */
   private game: Game;
@@ -49,11 +58,9 @@ export class WorldView {
     this.game = game;
     this.santa = new SantaView(assets);
     this.hook = new HookView(assets);
-    const geometry = buildGeometryView(game.level, assets);
-    geometry.traverse((o) => {
-      if (typeof o.userData.gate === 'string') this.gates.push(o);
-    });
-    this.root.add(geometry, this.santa.root, this.hook.root);
+    this.geometry = new LevelGeometryView(game.level, assets);
+    this.gates.push(...this.geometry.gates);
+    this.root.add(this.geometry.root, this.santa.root, this.hook.root);
     this.effects = new Effects(this.root);
     this.enemies = new ViewPool(this.root, (enemy) => createEnemyView(enemy, assets));
     this.projectiles = new ViewPool(this.root, projectileViewFactory(assets));
@@ -71,11 +78,14 @@ export class WorldView {
     const time = game.time;
     this.santa.update(game.santa, alpha, dt, time);
     this.hook.update(game.hook, game.santa);
-    this.enemies.sync(game.enemies, (view, enemy) => view.update(enemy, alpha, dt, time), dt);
+    const focus = game.santa.pos;
+    const near = (entity: { pos: Vec2 }) => distance(entity.pos, focus) < VIEW_REACH;
+    this.geometry.update(focus.z);
+    this.enemies.sync(game.enemies, (view, enemy) => view.update(enemy, alpha, dt, time), dt, near);
     this.projectiles.sync(game.projectiles, (view, p) => view.update(p, alpha, time));
     this.pickups.sync(game.pickups, (view, pickup) => view.update(pickup, time));
     this.blasts.sync(game.blasts, (view, blast) => view.update(blast, time));
-    this.devices.sync(game.devices, (view, device) => view.update(device, time));
+    this.devices.sync(game.devices, (view, device) => view.update(device, time), 0, near);
     this.interceptors.sync(game.interceptors, (view, interceptor) => view.update(interceptor, alpha));
     for (const gate of this.gates) gate.visible = !game.openGates.has(gate.userData.gate as string);
     this.effects.update(dt);
@@ -83,6 +93,7 @@ export class WorldView {
 
   dispose(): void {
     this.scene.remove(this.root);
+    this.geometry.dispose();
   }
 
   /** A new Game for the same level (a respawn): nothing from the old one may linger or play its death. */
