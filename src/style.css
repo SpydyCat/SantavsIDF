@@ -248,6 +248,56 @@ body {
 }
 
 /* Enemy radio traffic Santa listens in on, top right, clear of the objective and the PA. */
+.crosshair {
+  --gap: 10px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.crosshair-tick {
+  position: absolute;
+  background: rgba(243, 238, 230, 0.92);
+  box-shadow: 0 0 0 1px rgba(22, 19, 26, 0.75);
+}
+
+.crosshair-tick.up,
+.crosshair-tick.down {
+  left: -1px;
+  width: 2px;
+  height: 8px;
+}
+
+.crosshair-tick.left,
+.crosshair-tick.right {
+  top: -1px;
+  width: 8px;
+  height: 2px;
+}
+
+.crosshair-tick.up {
+  top: calc(-1 * var(--gap) - 8px);
+}
+
+.crosshair-tick.down {
+  top: var(--gap);
+}
+
+.crosshair-tick.left {
+  left: calc(-1 * var(--gap) - 8px);
+}
+
+.crosshair-tick.right {
+  left: var(--gap);
+}
+
+.crosshair.aimed .crosshair-tick {
+  background: #ffd34d;
+}
+
 .radio-line {
   position: absolute;
   right: 24px;

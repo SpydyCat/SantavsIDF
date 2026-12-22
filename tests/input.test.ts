@@ -112,9 +112,21 @@ describe('Input', () => {
     expect(input.sample().firing).toBe(false);
   });
 
-  it('right click fires the hook', () => {
-    const { input, pointer } = setup();
+  it('holds aim while the right button is down, without firing the hook', () => {
+    const { input, keys, pointer } = setup();
     pointer.dispatchEvent(fakeEvent('mousedown', { button: 2, clientX: 0, clientY: 0 }));
+    const first = input.sample();
+    expect(first.aiming).toBe(true);
+    expect(first.firing).toBe(false);
+    expect(first.pressed.has('hook')).toBe(false);
+    expect(input.sample().aiming).toBe(true);
+    keys.dispatchEvent(fakeEvent('mouseup', { button: 2 }));
+    expect(input.sample().aiming).toBe(false);
+  });
+
+  it('throws the hook on F', () => {
+    const { input, keys } = setup();
+    keys.dispatchEvent(fakeEvent('keydown', { code: 'KeyF', repeat: false }));
     expect(input.sample().pressed.has('hook')).toBe(true);
   });
 
@@ -189,17 +201,34 @@ describe('Input', () => {
     expect(input.sample().pressed.has('dash')).toBe(true);
   });
 
-  it('throws a present on G or the left trigger, and reloads on R or B', () => {
+  it('throws a present on G or the left bumper, and reloads on R or B', () => {
     const { input, keys } = setup();
     keys.dispatchEvent(fakeEvent('keydown', { code: 'KeyG', repeat: false }));
     keys.dispatchEvent(fakeEvent('keydown', { code: 'KeyR', repeat: false }));
     const pressed = input.sample().pressed;
     expect(pressed.has('present') && pressed.has('reload')).toBe(true);
 
-    const pads: (Gamepad | null)[] = [pad([0, 0, 0, 0], [6, 1])];
+    const pads: (Gamepad | null)[] = [pad([0, 0, 0, 0], [4, 1])];
     const padPressed = setup(pads).input.sample().pressed;
     expect(padPressed.has('present') && padPressed.has('reload')).toBe(true);
+    expect(padPressed.has('dash')).toBe(false);
     expect(padPressed.has('hook')).toBe(false);
+  });
+
+  it('holds aim on the left trigger, which is no action of its own', () => {
+    const pads: (Gamepad | null)[] = [pad([0, 0, 0, 0], [6])];
+    const { input } = setup(pads);
+    const frame = input.sample();
+    expect(frame.aiming).toBe(true);
+    expect(frame.firing).toBe(false);
+    expect(frame.pressed.size).toBe(0);
+    pads[0] = pad([0, 0, 0, 0]);
+    expect(input.sample().aiming).toBe(false);
+  });
+
+  it('throws the hook on the right bumper', () => {
+    const pads: (Gamepad | null)[] = [pad([0, 0, 0, 0], [5])];
+    expect(setup(pads).input.sample().pressed.has('hook')).toBe(true);
   });
 
   it('holds fire on the right trigger', () => {

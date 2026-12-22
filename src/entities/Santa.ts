@@ -1,9 +1,10 @@
-import { type Vec2, add, angleOf, clampLength, fromAngle, length, scale, sub } from '../core/math';
+import { type Vec2, add, angleOf, clampLength, fromAngle, length, lerp, scale, sub } from '../core/math';
 import { type Box, moveCircle } from '../world/collision';
 import { Health } from './Health';
 import { type Hit, type HitOutcome, NO_EFFECT } from './hits';
 import { PresentSack } from './PresentSack';
 import { Rifle } from './Rifle';
+import { Sights } from './Sights';
 import { WOUNDS, Wounds, woundPerson } from './Wounds';
 
 export const SANTA_TUNING = {
@@ -37,6 +38,8 @@ export interface SantaControls {
   dash: boolean;
   /** Pressed this step: apply a field dressing. */
   firstAid?: boolean;
+  /** Aim is held: bring the gun up (tighter spread, slower walk). */
+  aiming?: boolean;
 }
 
 export class Santa {
@@ -50,6 +53,8 @@ export class Santa {
   readonly health = new Health(SANTA_TUNING.maxHealth);
   readonly wounds = new Wounds(this.health);
   readonly rifle = new Rifle();
+  /** How far the gun is up, and the recoil still settling. */
+  readonly sights = new Sights();
   readonly presents = new PresentSack();
   /** True only on the step a dash started (for sound and effects). */
   justDashed = false;
@@ -143,9 +148,15 @@ export class Santa {
     if (controls.dash) this.dashBufferTimer = SANTA_TUNING.dashBuffer;
     const canDash = this.wounds.dashFactor > 0 && !this.applyingFirstAid;
     if (this.dashBufferTimer > 0 && this.dashCooldownTimer <= 0 && canDash) this.startDash(controls.move);
+    const canAim = !this.isDashing && !this.applyingFirstAid;
+    this.sights.update(dt, controls.aiming === true && canAim, this.rifle.stats);
 
     if (this.isDashing) this.knockbackTimer = 0;
-    const walkSpeed = SANTA_TUNING.maxSpeed * this.wounds.speedFactor * (this.applyingFirstAid ? SANTA_TUNING.firstAidSpeed : 1);
+    const walkSpeed =
+      SANTA_TUNING.maxSpeed *
+      this.wounds.speedFactor *
+      (this.applyingFirstAid ? SANTA_TUNING.firstAidSpeed : 1) *
+      lerp(1, this.rifle.stats.aimWalkSpeed, this.sights.amount);
     const wanted = this.isDashing
       ? scale(this.dashDir, SANTA_TUNING.dashSpeed)
       : add(

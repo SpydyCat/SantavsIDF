@@ -3,7 +3,7 @@ import { type Vec2, angleOf, angleDifference, sub } from '../src/core/math';
 import { EMP_CANISTER, EmpCanister, JAMMER, JammerPylon, RELAY, Relay } from '../src/entities/devices';
 import { Drone } from '../src/entities/Drone';
 import { makePresent } from '../src/entities/Projectile';
-import { RIFLE } from '../src/entities/Rifle';
+import { STARTING_RIFLE as RIFLE } from '../src/entities/weapon';
 import { ShieldOperator } from '../src/entities/ShieldOperator';
 import { TECH_SOLDIER, TechSoldier } from '../src/entities/TechSoldier';
 import type { GameEvent } from '../src/game/events';
@@ -44,6 +44,11 @@ const ofType = <T extends GameEvent['type']>(events: GameEvent[], type: T) =>
 
 /** Steps until the pulse has fully spread. */
 const PULSE_STEPS = Math.ceil(EMP.expandTime / DT) + 1;
+
+/** The most sideways recoil held fire can stack up: each shot adds up to the side kick, and it settles between shots. */
+function mostSideKick(): number {
+  return RIFLE.recoilSide / (1 - Math.exp(-RIFLE.recoilRecovery * RIFLE.interval));
+}
 
 describe('EMP pulse', () => {
   it('spreads over its expand time and touches each body once', () => {
@@ -113,13 +118,13 @@ describe('scrambled effects', () => {
     expect(thrown).toBeGreaterThan(15);
   });
 
-  it('unscrambled weapons never misfire: presents fly dead straight, rounds within the rifle\'s spread', () => {
+  it('unscrambled weapons never misfire: presents fly dead straight, rounds within the rifle\'s spread and recoil', () => {
     const game = new Game(level());
     const events = run(game, 120, offScreen, { ...idle, aim: { x: 0, z: 1 }, firing: true, throwPresent: true });
     expect(ofType(events, 'roundJammed')).toHaveLength(0);
     expect(ofType(events, 'presentFizzled')).toHaveLength(0);
     for (const p of game.projectiles) {
-      const allowed = p.kind === 'present' ? 0 : RIFLE.spread + 1e-9;
+      const allowed = p.kind === 'present' ? 0 : RIFLE.hipSpread + mostSideKick() + 1e-9;
       expect(Math.abs(Math.atan2(p.vel.x, p.vel.z))).toBeLessThanOrEqual(allowed);
     }
   });

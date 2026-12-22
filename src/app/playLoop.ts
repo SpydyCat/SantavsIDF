@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import type { Action, InputFrame } from '../core/Input';
+import type { Action, Aim, InputFrame } from '../core/Input';
 import { FixedStepClock, runAnimationLoop } from '../core/Loop';
 import { TimingSeries } from '../core/TimingSeries';
 import { type Vec2, add, distance, lerpVec, scale } from '../core/math';
@@ -9,21 +9,24 @@ import type { Blast } from '../entities/Blast';
 import { ZONES } from '../entities/body';
 import { JAMMER } from '../entities/devices';
 import type { Enemy } from '../entities/Enemy';
-import { SHOT_HEIGHT, aimDirection } from '../game/aim';
+import { type AimBody, type AimTarget, type GroundPicker, SHOT_HEIGHT, aimDirection, pickAimTarget } from '../game/aim';
 import type { Game, PlayerControls, ScreenTest } from '../game/Game';
 import type { PlayEvent } from '../game/Mission';
 import { Shake, juiceFor } from '../render/juice';
 import { type Projector, cameraProjector } from '../render/projection';
 import { WorldView } from '../render/views/WorldView';
 import { BarkBubbles } from '../ui/BarkBubbles';
+import { Crosshair, type CrosshairView } from '../ui/Crosshair';
 import { HitMarkers } from '../ui/HitMarkers';
 import { RadioLine } from '../ui/RadioLine';
 import { Hud } from '../ui/Hud';
 import { type ThreatSource, ThreatIndicators } from '../ui/ThreatIndicators';
 import type { Engine } from './Engine';
 
-/** How far the camera leans toward where Santa is aiming, in world units. */
+/** How far the camera leans toward where Santa is aiming, in world units (the gun's scope reach is added as he aims in). */
 const AIM_LEAD = 1.8;
+/** A stick has no cursor: its crosshair sits this far out along the aim. */
+const PAD_CROSSHAIR_REACH = 7;
 /** Alerted enemies farther than this from Santa get no off-screen arrow. */
 const THREAT_RANGE = 24;
 /** A frame this long (half again a 60 fps frame) missed at least one screen refresh. */
@@ -96,6 +99,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
   const barks = new BarkBubbles(uiRoot);
   const markers = new HitMarkers(uiRoot);
   const radio = new RadioLine(uiRoot);
+  const crosshair = new Crosshair(uiRoot);
   const project = cameraProjector(rig.camera);
   const framing = hooks.camera;
   if (framing) rig.setMinimumView(framing.minView.width, framing.minView.depth);
@@ -104,6 +108,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
   rig.snapTo(frame(game.santa.pos));
 
   let aim: Vec2 | null = null;
+  let rawAim: Aim | null = null;
   const screen: ScreenTest = { isOnScreen: (p, height) => rig.isOnScreen(p, height) };
   const eventCounts: Record<string, number> = {};
   const empPulses: string[] = [];
@@ -122,6 +127,8 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     offscreenAttacks: () => offscreenAttacks,
     threatArrows: () => threats.visibleCount,
     radioLine: () => radio.current,
+    crosshairGap: () => crosshair.gap,
+    cameraFocus: () => rig.focusPoint,
     eventCounts: () => ({ ...eventCounts }),
     empPulses: () => [...empPulses],
     menu: () => engine.menus.state(),
@@ -160,10 +167,12 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
           hooks.onPause();
           return;
         }
-        aim = aimDirection(frame.aim, source.game.santa.pos, rig);
+        rawAim = frame.aim;
+        const aimTarget = pickAimTarget(frame.aim, rig, aimBodies(source.game.enemies));
+        aim = aimDirection(frame.aim, source.game.santa.pos, rig, aimTarget?.height);
         source.game.santa.wounds.undying = undying;
         const started = performance.now();
-        source.update(dt, controlsFrom(frame, aim), screen);
+        source.update(dt, controlsFrom(frame, aim, aimTarget), screen);
         timings.step.add(performance.now() - started);
         debug.steps++;
       });
@@ -203,7 +212,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     const frameDt = Math.min(elapsed, 0.1);
     const alpha = source.paused ? 1 : clock.alpha;
     const santaPos = lerpVec(game.santa.prevPos, game.santa.pos, alpha);
-    rig.update(frameDt, frame(aim ? add(santaPos, scale(aim, AIM_LEAD)) : santaPos));
+    rig.update(frameDt, rig.keepInView(santaPos, frame(cameraGoal(game, santaPos, aim))));
     stage.follow(rig.focusPoint);
     worldView.update(game, alpha, frameDt, events);
     hud.update(game);
@@ -211,6 +220,7 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     barks.update(frameDt, (id) => game.enemies.find((e) => e.id === id)?.pos ?? null, project);
     markers.update(frameDt, project);
     radio.update(frameDt);
+    crosshair.update(crosshairView(game, santaPos, rawAim, aim, rig), project);
     hooks.onFrame?.({ dt: frameDt, events, pressedWhilePaused, project });
     const nudge = shake.update(frameDt, engine.save.data.settings.screenShake);
     const drawStarted = performance.now();
@@ -229,14 +239,53 @@ export function runPlay(engine: Engine, source: PlaySource, hooks: PlayHooks = {
     barks.dispose();
     markers.dispose();
     radio.dispose();
+    crosshair.dispose();
     rig.resetMinimumView();
   };
 }
 
-function controlsFrom(frame: InputFrame, aim: Vec2 | null): PlayerControls {
+/** Where the camera heads: ahead of Santa along his aim, and further the more he has aimed in. */
+function cameraGoal(game: Game, santaPos: Vec2, aim: Vec2 | null): Vec2 {
+  if (!aim) return santaPos;
+  const santa = game.santa;
+  return add(santaPos, scale(aim, AIM_LEAD + santa.rifle.stats.scopeReach * santa.sights.amount));
+}
+
+/**
+ * The crosshair: on the cursor (or out along the stick), with its ticks as far
+ * apart as the rounds can stray at that distance.
+ */
+function crosshairView(game: Game, santaPos: Vec2, rawAim: Aim | null, aim: Vec2 | null, picker: GroundPicker): CrosshairView | null {
+  const santa = game.santa;
+  if (!rawAim || !aim || !santa.alive) return null;
+  const point =
+    rawAim.kind === 'pointer'
+      ? picker.groundPointAt(rawAim.ndcX, rawAim.ndcY, SHOT_HEIGHT)
+      : add(santaPos, scale(aim, PAD_CROSSHAIR_REACH));
+  if (!point) return null;
+  const sights = santa.sights;
+  const stray = sights.spread(santa.rifle.stats).across * santa.wounds.spreadFactor + Math.abs(sights.kickSide);
+  return {
+    point,
+    height: SHOT_HEIGHT,
+    gap: stray * distance(santaPos, point),
+    across: { x: -aim.z, z: aim.x },
+    aimed: sights.amount >= 1,
+  };
+}
+
+function aimBodies(enemies: readonly Enemy[]): AimBody[] {
+  return enemies
+    .filter((e) => e.alive)
+    .map((e) => ({ id: e.id, pos: e.pos, radius: e.radius, bottom: e.bodyBottom, top: e.bodyTop }));
+}
+
+function controlsFrom(frame: InputFrame, aim: Vec2 | null, aimTarget: AimTarget | null): PlayerControls {
   return {
     move: frame.move,
     aim,
+    aimTarget,
+    aiming: frame.aiming,
     dash: frame.pressed.has('dash'),
     firing: frame.firing,
     throwPresent: frame.pressed.has('present'),
@@ -254,7 +303,7 @@ function arenaDebug(
   camera: Engine['rig']['camera'],
 ): Omit<
   ArenaDebugHook,
-  'offscreenAttacks' | 'threatArrows' | 'radioLine' | 'eventCounts' | 'empPulses' | 'menu' | 'juice' | 'damageTaken' | 'undying' | 'perf'
+  'offscreenAttacks' | 'threatArrows' | 'radioLine' | 'crosshairGap' | 'cameraFocus' | 'eventCounts' | 'empPulses' | 'menu' | 'juice' | 'damageTaken' | 'undying' | 'perf'
 > {
   return {
     mode: 'arena',
@@ -277,6 +326,7 @@ function arenaDebug(
         cheatedDeaths: santa.wounds.cheatedDeaths,
         rounds: santa.rifle.rounds,
         reloading: santa.rifle.reloading,
+        aimed: santa.sights.amount,
         presentReady: santa.presents.ready,
         scrambled: santa.scrambled,
         alive: santa.alive,

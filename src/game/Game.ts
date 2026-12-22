@@ -10,7 +10,6 @@ import type { Bounds, Enemy, EnemyType, EnemyWorld } from '../entities/Enemy';
 import { type Hit, type HitOutcome, NO_EFFECT, type Team } from '../entities/hits';
 import { type Pickup, cookies } from '../entities/Pickup';
 import { type Explosive, PRESENT, type Projectile, makePresent, makeRound } from '../entities/Projectile';
-import { RIFLE } from '../entities/Rifle';
 import { Santa, type SantaControls } from '../entities/Santa';
 import { WOUNDS } from '../entities/Wounds';
 import { explosionDamage } from '../systems/combat';
@@ -22,6 +21,7 @@ import { type Box, hasLineOfSight, raycastBoxes, resolveCircle } from '../world/
 import type { LevelGeometry } from '../world/geometry';
 import { NavGrid } from '../world/NavGrid';
 import { type RingWall, constrainToRing, firstRingHit } from '../world/ring';
+import type { AimTarget } from './aim';
 import { DroneSupport } from './DroneSupport';
 import type { GameEvent } from './events';
 
@@ -37,7 +37,10 @@ export interface PlayerControls extends SantaControls {
   special: boolean;
   /** Pressed this step: sabotage the relay in reach. */
   interact: boolean;
+  /** The enemy under the mouse crosshair and the height on it to aim at (Design Doc §4.6). Absent: center mass. */
+  aimTarget?: AimTarget | null;
 }
+
 
 /** The camera's answer to "is this point, at this height, on screen?" (see CameraRig.isOnScreen). */
 export interface ScreenTest {
@@ -154,7 +157,7 @@ export class Game {
     if (santa.alive && !santa.applyingFirstAid) {
       const aim = controls.aim ?? fromAngle(santa.facing);
       if (controls.reload && santa.rifle.reload()) this.emit({ type: 'reloadStarted' });
-      if (controls.firing && santa.rifle.trigger()) this.fireRound(aim);
+      if (controls.firing && santa.rifle.trigger()) this.fireRound(aim, controls.aimTarget ?? null);
       if (controls.throwPresent && santa.presents.trigger()) this.throwPresent(aim);
       if (controls.hook && this.hook.fire(santa.pos, aim)) this.emit({ type: 'hookFired' });
       if (controls.special) this.trySilentNight(screen);
@@ -292,39 +295,53 @@ export class Game {
   }
 
   /**
-   * One round from the rifle, aimed at the height of whatever is in front of
-   * Santa and then off by up to the spread, across and up or down (wounded
-   * arms make it worse). The last round of the magazine starts the reload.
+   * One round from the rifle, aimed at the height the crosshair picked (or at
+   * whatever is in front of Santa), then off by the spread, the recoil still
+   * settling and the sway of wounded arms. Each shot kicks the aim and makes
+   * noise. The last round of the magazine starts the reload.
    */
-  private fireRound(aim: Vec2): void {
+  private fireRound(aim: Vec2, target: AimTarget | null): void {
     const santa = this.santa;
+    const gun = santa.rifle.stats;
     const shake = santa.wounds.spreadFactor;
-    const spread = range(this.rng, -RIFLE.spread, RIFLE.spread) * shake;
-    this.shoot(rotate(aim, spread), 'roundJammed', (dir, muzzle) => {
+    const spread = santa.sights.spread(gun);
+    const turn = range(this.rng, -spread.across, spread.across) * shake + santa.sights.kickSide + santa.sights.sway(shake);
+    this.shoot(rotate(aim, turn), 'roundJammed', (dir, muzzle) => {
       this.emit({ type: 'shotFired', pos: muzzle, dir });
       // Pressed against a wall or the Dome's shell: the round stops there.
       const stopped =
         raycastBoxes(santa.pos, muzzle, this.solids, (b) => b.blocksShots) !== null || firstRingHit(santa.pos, muzzle, this.barriers) !== null;
       if (stopped) return;
-      const slope = this.aimSlope(muzzle, aim) + stray(this.rng) * RIFLE.verticalSpread * shake;
-      this.projectiles.push(makeRound(muzzle, dir, slope));
+      const slope = this.aimSlope(muzzle, aim, target) + stray(this.rng) * spread.up * shake + santa.sights.kickUp;
+      this.projectiles.push(makeRound(muzzle, dir, slope, gun));
     });
+    santa.sights.kick(gun, this.rng, shake);
+    this.alertNear(santa.pos, gun.noise);
     if (santa.rifle.reloading) this.emit({ type: 'reloadStarted' });
   }
 
-  /** The slope that carries a round from the muzzle to the aim height of the nearest enemy along `aim` (center mass if none). */
-  private aimSlope(muzzle: Vec2, aim: Vec2): number {
+  /**
+   * The slope that carries a round from the muzzle to the height the crosshair
+   * picked on its target, or else to the aim height of the nearest enemy along
+   * `aim` (center mass if there is none).
+   */
+  private aimSlope(muzzle: Vec2, aim: Vec2, picked: AimTarget | null): number {
     let best: { along: number; height: number } | null = null;
     for (const enemy of this.enemies) {
       if (!enemy.alive) continue;
       const offset = sub(enemy.pos, muzzle);
       const along = dot(offset, aim);
       const across = Math.abs(offset.x * aim.z - offset.z * aim.x);
-      if (along <= 0 || across > enemy.radius + AIM_HEIGHT_TOLERANCE || (best && along >= best.along)) continue;
+      if (along <= 0 || across > enemy.radius + AIM_HEIGHT_TOLERANCE) continue;
+      if (picked && enemy.id === picked.enemyId) {
+        best = { along, height: picked.height };
+        break;
+      }
+      if (best && along >= best.along) continue;
       best = { along, height: enemy.aimHeight };
     }
-    const target = best ?? { along: DEFAULT_AIM_DISTANCE, height: CENTER_MASS };
-    return (target.height - MUZZLE_HEIGHT) / Math.max(MIN_AIM_RUN, target.along);
+    const goal = best ?? { along: DEFAULT_AIM_DISTANCE, height: CENTER_MASS };
+    return (goal.height - MUZZLE_HEIGHT) / Math.max(MIN_AIM_RUN, goal.along);
   }
 
   private throwPresent(aim: Vec2): void {

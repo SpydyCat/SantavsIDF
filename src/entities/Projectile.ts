@@ -1,7 +1,7 @@
 import { type Vec2, scale } from '../core/math';
 import { CALIBERS, type Caliber, MUZZLE_HEIGHT } from './ballistics';
 import type { Team } from './hits';
-import { RIFLE } from './Rifle';
+import { STARTING_RIFLE, type WeaponStats } from './weapon';
 
 export type ProjectileKind = 'present' | 'bullet';
 
@@ -67,9 +67,9 @@ export function makePresent(pos: Vec2, dir: Vec2): Projectile {
   };
 }
 
-/** One of Santa's rifle rounds, rising `slope` per unit travelled. */
-export function makeRound(pos: Vec2, dir: Vec2, slope: number): Projectile {
-  return bullet('santa', pos, dir, RIFLE.speed, slope, RIFLE.caliber, RIFLE.life, MUZZLE_HEIGHT, RIFLE.radius);
+/** One round from Santa's gun, rising `slope` per unit travelled. */
+export function makeRound(pos: Vec2, dir: Vec2, slope: number, gun: WeaponStats = STARTING_RIFLE): Projectile {
+  return bullet('santa', pos, dir, gun.muzzleVelocity, slope, gun.caliber, gun.roundLife, MUZZLE_HEIGHT, gun.roundRadius);
 }
 
 export interface BulletOptions {

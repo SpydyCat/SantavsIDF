@@ -6,12 +6,13 @@ import type { Settings } from './save';
 /** Matches the bindings in src/core/Input.ts. */
 const CONTROLS: readonly [action: string, keyboardMouse: string, gamepad: string][] = [
   ['Move', 'WASD / arrow keys', 'Left stick'],
-  ['Aim', 'Mouse', 'Right stick'],
+  ['Point the gun', 'Mouse', 'Right stick'],
+  ['Aim down the sights (hold)', 'Right mouse button', 'LT'],
   ['Shoot the rifle (hold)', 'Left mouse button', 'RT'],
   ['Reload', 'R', 'B'],
-  ['Throw a present (explodes)', 'G', 'LT'],
-  ['Candy-cane hook', 'Right mouse button', 'RB'],
-  ['Sleigh-bell dash', 'Space / Left Shift', 'A / LB'],
+  ['Throw a present (explodes)', 'G', 'LB'],
+  ['Candy-cane hook', 'F', 'RB'],
+  ['Sleigh-bell dash', 'Space / Left Shift', 'A'],
   ['Silent Night (full spirit)', 'Q', 'Y'],
   ['Field dressing (stops the bleeding)', 'H', 'D-pad down'],
   ['Interact', 'E', 'X'],

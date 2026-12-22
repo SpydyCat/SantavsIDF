@@ -51,6 +51,8 @@ export interface ArenaDebugHook extends BaseDebugHook {
     /** Rounds left in the rifle's magazine. */
     rounds: number;
     reloading: boolean;
+    /** How far the gun is up: 0 at the hip, 1 fully aimed. */
+    aimed: number;
     presentReady: boolean;
     /** Hit by an EMP: rifle rounds jam and spray, presents fizzle. */
     scrambled: boolean;
@@ -94,6 +96,10 @@ export interface ArenaDebugHook extends BaseDebugHook {
   threatArrows(): number;
   /** The enemy radio line showing (a squad calling a drone), or null. */
   radioLine(): string | null;
+  /** The crosshair's tick gap in pixels, or null while it is hidden. */
+  crosshairGap(): number | null;
+  /** Where the camera is looking (its focus on the ground). */
+  cameraFocus(): { x: number; z: number };
   spirit(): number;
   hookState(): string;
   /** Total events of each type since boot. */

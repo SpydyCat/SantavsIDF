@@ -75,6 +75,23 @@ export const scenarios = [
       const aimed = await santa();
       assert(Math.abs(aimed.facing - Math.PI / 2) < 0.35, `Santa should face the cursor (≈1.57 rad), got ${aimed.facing}`);
       await shot('movement-aim');
+
+      // Hold aim (right mouse): the gun comes up, the crosshair tightens, and the
+      // camera pushes on toward the cursor with Santa still on screen.
+      await waitSteps(60);
+      const hip = await page.evaluate(() => ({ gap: window.__game.crosshairGap(), focus: window.__game.cameraFocus() }));
+      await page.mouse.down({ button: 'right' });
+      await page.waitForFunction(() => window.__game.santa().aimed === 1, null, { timeout: 10_000, polling: 16 });
+      await waitSteps(60);
+      const steady = await santa();
+      const sighted = await page.evaluate(() => ({ gap: window.__game.crosshairGap(), focus: window.__game.cameraFocus() }));
+      assert(hip.gap !== null && sighted.gap !== null && sighted.gap < hip.gap / 2, `aiming should tighten the crosshair: hip ${hip.gap}px, aimed ${sighted.gap}px`);
+      assert(sighted.focus.x - hip.focus.x > 2, `the camera should push toward the cursor: focus x ${hip.focus.x} → ${sighted.focus.x}`);
+      const view = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+      const feet = await page.evaluate(([x, z]) => window.__game.toScreen(x, z), [steady.x, steady.z]);
+      assert(feet.x > 0 && feet.x < view.width && feet.y > 0 && feet.y < view.height, `Santa should stay on screen while aiming, at ${feet.x}, ${feet.y}`);
+      await shot('movement-aimed');
+      await page.mouse.up({ button: 'right' });
     },
   },
   {
@@ -130,8 +147,7 @@ export const scenarios = [
       // Hook dummy B (8.2 units away, inside the 9-unit range).
       await aimAt(-8, 2);
       await waitSteps(5);
-      await page.mouse.down({ button: 'right' });
-      await page.mouse.up({ button: 'right' });
+      await page.keyboard.press('KeyF');
       await page.waitForFunction(() => (window.__game.eventCounts().hookLatched ?? 0) >= 1, null, { timeout: 10_000, polling: 16 });
       const hooked = (await enemies()).find((e) => Math.abs(e.x + 8) < 0.01 && Math.abs(e.z - 2) < 0.01);
       assert(hooked && hooked.stunned, 'the hooked dummy should be stunned (dummies are immovable, so it stays put)');
@@ -213,8 +229,7 @@ export const scenarios = [
         const p = await page.evaluate(([x, z]) => window.__game.toScreen(x, z), [target.x, target.z]);
         await page.mouse.move(p.x, p.y);
         if (target.type === 'shieldOperator' && target.distance < 8.5 && state.hook === 'ready') {
-          await page.mouse.down({ button: 'right' });
-          await page.mouse.up({ button: 'right' });
+          await page.keyboard.press('KeyF');
         }
         if (state.spirit >= 100) await page.keyboard.press('KeyQ');
         if (i % 25 === 0) {

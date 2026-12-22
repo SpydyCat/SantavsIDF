@@ -5,7 +5,7 @@ import type { GameEvent } from '../game/events';
 import { type Box, moveCircle } from '../world/collision';
 import type { Armor } from './armor';
 import type { BlastSpec } from './Blast';
-import { CENTER_MASS, type Strike, zoneAt } from './body';
+import { CENTER_MASS, PERSON_HEIGHT, type Strike, zoneAt } from './body';
 import { Health } from './Health';
 import { type Hit, type HitOutcome, NO_EFFECT } from './hits';
 import { WOUNDS, Wounds, woundPerson } from './Wounds';
@@ -127,6 +127,15 @@ export abstract class Enemy {
   strikeAt(height: number, side: number): Strike | null {
     if (this.wounds) return zoneAt(height, side);
     return height >= this.hullBottom && height <= this.hullTop ? 'hull' : null;
+  }
+
+  /** The heights the body spans, where a crosshair can pick a spot on it. */
+  get bodyBottom(): number {
+    return this.wounds ? 0 : this.hullBottom;
+  }
+
+  get bodyTop(): number {
+    return this.wounds ? PERSON_HEIGHT : this.hullTop;
   }
 
   /** The height shooters aim at: center mass, or the middle of the hull. */

@@ -197,8 +197,7 @@ async function fight(page, pilot, state) {
   await pilot.aim(target.x, target.z);
   if (state.santa.presentReady && target.distance > PRESENT_MIN_RANGE && target.distance < PRESENT_MAX_RANGE) await pilot.throwPresent();
   if (target.type === 'shieldOperator' && target.distance < 8.5 && state.hook === 'ready') {
-    await page.mouse.down({ button: 'right' });
-    await page.mouse.up({ button: 'right' });
+    await page.keyboard.press('KeyF');
   }
   const crowd = state.enemies.filter((e) => Math.hypot(e.x - state.santa.x, e.z - state.santa.z) < 9).length;
   if (state.spirit >= 100 && crowd >= 2) await page.keyboard.press('KeyQ');

@@ -1,5 +1,5 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
-import { type Vec2, damp, lerpVec } from '../core/math';
+import { type Vec2, clamp, damp, lerpVec } from '../core/math';
 
 export interface CameraRigOptions {
   /** Vertical field of view in degrees. */
@@ -17,6 +17,12 @@ export interface CameraRigOptions {
 /** Furthest the camera may pull back. Must stay well under the far clip plane. */
 const MAX_VIEW_DISTANCE = 150;
 const FAR_CLIP = 500;
+/**
+ * World units of the guaranteed view kept clear around Santa when the camera
+ * leans away from him: at the sides, and at the top and bottom (more there,
+ * since his head reaches up the screen).
+ */
+const KEEP_CLEAR = { side: 2, end: 3 };
 
 const DEFAULT_OPTIONS: CameraRigOptions = {
   fovDegrees: 40,
@@ -73,6 +79,16 @@ export class CameraRig {
   /** Back to the view the rig was built with, after an arena widened it. */
   resetMinimumView(): void {
     this.setMinimumView(this.baseView.width, this.baseView.depth);
+  }
+
+  /** `goal` moved as little as needed for `subject` to stay inside the guaranteed view around it, clear of its edges. */
+  keepInView(subject: Vec2, goal: Vec2): Vec2 {
+    const reachX = Math.max(0, this.options.minViewWidth / 2 - KEEP_CLEAR.side);
+    const reachZ = Math.max(0, this.options.minViewDepth / 2 - KEEP_CLEAR.end);
+    return {
+      x: subject.x + clamp(goal.x - subject.x, -reachX, reachX),
+      z: subject.z + clamp(goal.z - subject.z, -reachZ, reachZ),
+    };
   }
 
   snapTo(goal: Vec2): void {

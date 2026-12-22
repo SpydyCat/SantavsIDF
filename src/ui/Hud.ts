@@ -1,5 +1,4 @@
 import { ZONES, type Zone } from '../entities/body';
-import { RIFLE } from '../entities/Rifle';
 import type { Wounds } from '../entities/Wounds';
 import type { Game } from '../game/Game';
 
@@ -118,10 +117,11 @@ export class Hud {
   /** Rounds left in the magazine, or the reload filling back up. */
   private updateAmmo(game: Game): void {
     const rifle = game.santa.rifle;
-    const fraction = rifle.reloading ? rifle.reloadProgress : rifle.rounds / RIFLE.magazine;
+    const magazine = rifle.stats.magazine;
+    const fraction = rifle.reloading ? rifle.reloadProgress : rifle.rounds / magazine;
     this.ammoFill.style.width = `${(fraction * 100).toFixed(1)}%`;
     this.ammoFill.classList.toggle('reloading', rifle.reloading);
-    setText(this.ammoText, rifle.reloading ? 'RELOADING' : `${rifle.rounds} / ${RIFLE.magazine}`);
+    setText(this.ammoText, rifle.reloading ? 'RELOADING' : `${rifle.rounds} / ${magazine}`);
   }
 }
 

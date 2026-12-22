@@ -5,7 +5,7 @@ import { HOOK_TUNING } from '../src/entities/CandyCaneHook';
 import { Enemy } from '../src/entities/Enemy';
 import { cookies } from '../src/entities/Pickup';
 import { PRESENT, makeBullet } from '../src/entities/Projectile';
-import { RIFLE } from '../src/entities/Rifle';
+import { STARTING_RIFLE as RIFLE } from '../src/entities/weapon';
 import { SANTA_TUNING } from '../src/entities/Santa';
 import { TrainingDummy } from '../src/entities/TrainingDummy';
 import { WOUNDS } from '../src/entities/Wounds';

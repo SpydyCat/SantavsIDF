@@ -1,35 +1,25 @@
-import type { Caliber } from './ballistics';
-
-/** Santa's rifle ("bad adults get LEAD"): full-auto, a 30-round magazine and a reload. */
-export const RIFLE = {
-  caliber: '5.56' as Caliber,
-  /** Seconds between rounds while the trigger is held. */
-  interval: 0.1,
-  magazine: 30,
-  reloadTime: 1.5,
-  /** Round speed (units/s) and lifetime (s). */
-  speed: 38,
-  life: 0.5,
-  radius: 0.08,
-  /** How far a round can stray from the aim, radians either side: across, and up or down. */
-  spread: 0.02,
-  verticalSpread: 0.035,
-} as const;
+import { STARTING_RIFLE, type WeaponStats } from './weapon';
 
 /** Timers below this count as run out: subtracting 1/60 s steps leaves float crumbs that would cost a whole step. */
 const DONE = 1e-9;
 
 /**
- * The magazine and the reload. It reloads by itself as soon as the last round
- * leaves, or early when asked (unless the magazine is already full).
+ * Santa's rifle ("bad adults get LEAD"): the magazine, the trigger and the
+ * reload. It reloads by itself as soon as the last round leaves, or early
+ * when asked (unless the magazine is already full).
  */
 export class Rifle {
-  rounds: number = RIFLE.magazine;
+  rounds: number;
   /** Multiplies the reload time (wounded arms reload slower). Read when a reload starts. */
   reloadScale = 1;
   private cooldown = 0;
   private reloadTimer = 0;
-  private reloadDuration: number = RIFLE.reloadTime;
+  private reloadDuration: number;
+
+  constructor(readonly stats: WeaponStats = STARTING_RIFLE) {
+    this.rounds = stats.magazine;
+    this.reloadDuration = stats.reloadTime;
+  }
 
   get reloading(): boolean {
     return this.reloadTimer > DONE;
@@ -47,7 +37,7 @@ export class Rifle {
     this.reloadTimer = Math.max(0, this.reloadTimer - dt);
     if (this.reloading) return false;
     this.reloadTimer = 0;
-    this.rounds = RIFLE.magazine;
+    this.rounds = this.stats.magazine;
     return true;
   }
 
@@ -55,20 +45,20 @@ export class Rifle {
   trigger(): boolean {
     if (this.reloading || this.cooldown > DONE || this.rounds <= 0) return false;
     this.rounds--;
-    this.cooldown = RIFLE.interval;
+    this.cooldown = this.stats.interval;
     if (this.rounds === 0) this.startReload();
     return true;
   }
 
   /** Starts a reload. Returns false if one is already running or the magazine is full. */
   reload(): boolean {
-    if (this.reloading || this.rounds === RIFLE.magazine) return false;
+    if (this.reloading || this.rounds === this.stats.magazine) return false;
     this.startReload();
     return true;
   }
 
   private startReload(): void {
-    this.reloadDuration = RIFLE.reloadTime * this.reloadScale;
+    this.reloadDuration = this.stats.reloadTime * this.reloadScale;
     this.reloadTimer = this.reloadDuration;
   }
 }

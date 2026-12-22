@@ -18,6 +18,8 @@ export interface InputFrame {
   aim: Aim | null;
   /** Fire is held (the rifle is automatic). */
   firing: boolean;
+  /** Aim is held: right mouse button or the left trigger. */
+  aiming: boolean;
   /** Actions pressed since the previous frame was sampled. */
   pressed: ReadonlySet<Action>;
   device: Device;
@@ -55,6 +57,7 @@ const KEY_ACTIONS: Record<string, Action> = {
   ShiftLeft: 'dash',
   KeyQ: 'special',
   KeyE: 'interact',
+  KeyF: 'hook',
   KeyG: 'present',
   KeyR: 'reload',
   KeyH: 'firstAid',
@@ -79,21 +82,25 @@ const MENU_KEYS: Record<string, MenuAction> = {
   Backspace: 'back',
 };
 
-const MOUSE_ACTIONS: Record<number, Action> = { 0: 'fire', 2: 'hook' };
+/** The right mouse button is not an action: it is held to aim (see {@link InputFrame.aiming}). */
+const MOUSE_ACTIONS: Record<number, Action> = { 0: 'fire' };
+const MOUSE_FIRE = 0;
+const MOUSE_AIM = 2;
 
-/** Standard-mapping gamepad button indices. */
+/** Standard-mapping gamepad button indices. The left trigger (6) is held to aim. */
 const PAD_ACTIONS: Record<number, Action> = {
   0: 'dash', // A
   1: 'reload', // B
   2: 'interact', // X
   3: 'special', // Y
-  4: 'dash', // LB
+  4: 'present', // LB
   5: 'hook', // RB
-  6: 'present', // LT
   7: 'fire', // RT
   9: 'pause', // Start
   13: 'firstAid', // d-pad down
 };
+const PAD_AIM = 6;
+const PAD_FIRE = 7;
 
 /** Standard-mapping gamepad buttons in menus: d-pad, A, B and Start. */
 const PAD_MENU: Record<number, MenuAction> = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 0: 'confirm', 1: 'back', 9: 'back' };
@@ -170,13 +177,11 @@ export class Input {
     }
 
     const move = keyMove.x !== 0 || keyMove.z !== 0 ? keyMove : padMove;
-    const firing =
-      this.heldMouse.has(0) || (pad !== null && ((pad.buttons[7]?.value ?? 0) > TRIGGER_THRESHOLD));
-
     const frame: InputFrame = {
       move,
       aim: this.currentAim(padAim),
-      firing,
+      firing: this.heldMouse.has(MOUSE_FIRE) || triggerHeld(pad, PAD_FIRE),
+      aiming: this.heldMouse.has(MOUSE_AIM) || triggerHeld(pad, PAD_AIM),
       pressed: new Set(this.pressedSinceSample),
       device: this.device,
     };
@@ -266,7 +271,7 @@ export class Input {
   private pollGamepadButtons(pad: Gamepad): Set<Action> {
     const pressed = new Set<Action>();
     pad.buttons.forEach((button, index) => {
-      const isDown = index === 6 || index === 7 ? button.value > TRIGGER_THRESHOLD : button.pressed;
+      const isDown = index === PAD_AIM || index === PAD_FIRE ? button.value > TRIGGER_THRESHOLD : button.pressed;
       const wasDown = this.padHeldLastSample.has(index);
       if (isDown && !wasDown) {
         const action = PAD_ACTIONS[index];
@@ -277,6 +282,10 @@ export class Input {
     });
     return pressed;
   }
+}
+
+function triggerHeld(pad: Gamepad | null, index: number): boolean {
+  return pad !== null && (pad.buttons[index]?.value ?? 0) > TRIGGER_THRESHOLD;
 }
 
 /** The menu directions and buttons a gamepad is holding right now. */

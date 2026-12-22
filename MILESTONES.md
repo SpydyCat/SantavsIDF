@@ -675,14 +675,74 @@ Answers to the follow-up questions:
 - **HUD.** A crosshair that shows the current spread, wider from the hip and tighter when aimed.
 - **Tests.** Bindings, spread, recoil and recovery, and a camera push that keeps Santa on screen. The smoke movement scenario aims and saves a screenshot of the push.
 
-- [ ] New bindings; controls screen
-- [ ] Weapon stats object; the current rifle as the starting build
-- [ ] Hold to aim: spread, slower walk, camera push by scope
-- [ ] Recoil climb and recovery; arm-wound sway
-- [ ] Crosshair height for mouse aim
-- [ ] Gunfire noise alerts enemies
-- [ ] Spread crosshair on the HUD
-- [ ] Unit tests; smoke
+- [x] New bindings; controls screen
+- [x] Weapon stats object; the current rifle as the starting build
+- [x] Hold to aim: spread, slower walk, camera push by scope
+- [x] Recoil climb and recovery; arm-wound sway
+- [x] Crosshair height for mouse aim
+- [x] Gunfire noise alerts enemies
+- [x] Spread crosshair on the HUD
+- [x] Unit tests; smoke
+
+**Built:**
+
+- **Bindings** (`src/core/Input.ts`): as in the table above.
+  - **Held, not pressed.** Right mouse and LT are held to aim and come through as `InputFrame.aiming`. Neither is an action of its own.
+  - **Moved off.** LB no longer dashes, LT no longer throws presents, and right mouse no longer throws the hook. This ends the M13 stopgap (presents on LT, hook on right mouse).
+  - **Docs.** The controls screen and the README follow.
+- **Weapon stats** (`src/entities/weapon.ts`). `WeaponStats` holds them, and `STARTING_RIFLE` is the starting build:
+
+  | Stat | Starting rifle |
+  | ----- | ----- |
+  | Caliber, fire rate, magazine, reload | 5.56, a round every 0.1 s, 30 rounds, 1.5 s |
+  | Round | 38 units/s |
+  | Spread from the hip (across, up/down) | 0.03, 0.045 |
+  | Spread fully aimed (across, up/down) | 0.008, 0.012 |
+  | Recoil | climb 0.015 slope a shot, up to 0.006 rad sideways, settling at 6/s |
+  | Aim-in time, scope reach | 0.25 s, 3 units |
+  | Walking speed fully aimed | 0.5 |
+  | Noise | 12 units |
+
+  - **Who reads them.** The `Rifle` takes the stats, and rounds, the HUD and the tests read them. The old `RIFLE` constant is gone.
+  - **Deviation from the plan:** the hip spread is wider than the M13 rifle's (0.03 and 0.045, from 0.02 and 0.035), so aiming pays. Fully aimed spread is about a quarter of hip spread.
+- **Sights** (`src/entities/Sights.ts`).
+  - **Aiming in.** The gun comes up over the aim time and goes down twice as fast. Spread and walking speed blend from the hip values to the aimed ones.
+  - **No aiming** mid-dash or while dressing a wound.
+- **Camera push.**
+  - **How far.** The camera still leans 1.8 units along the aim, and adds the scope's reach as Santa aims in.
+  - **Clamp.** `CameraRig.keepInView` clamps the camera's goal so Santa stays inside the guaranteed view, 2 units clear at the sides and 3 at the top and bottom. That holds for any reach, and in the boss arena too.
+- **Recoil.**
+  - **The kick.** Each shot adds the climb to the slope of the next rounds, and up to the side kick to their direction. Both settle exponentially.
+  - **In practice.** The sixth round of a burst flies about 0.017 higher than the first: 0.17 at 10 units, from mid-chest to the shoulders. Shots half a second apart keep 5% of the kick.
+  - **Wounded arms** scale the kick and add a slow sway.
+- **Crosshair height** (`pickAimTarget`, `src/game/aim.ts`).
+  - **The pick.** With the mouse, the cursor's ray picks the body under it and the height on it. Where bodies overlap on screen, the one nearest the camera wins.
+  - **The shot.** Rounds climb to that height, and the aim goes through that spot.
+  - **No pick** (a stick, or nothing under the cursor): as before, center mass of the nearest enemy along the aim.
+  - **Bug caught before commit:** the aim first went through the cursor's point on the 1-unit shot plane. With the cursor on a head, that point lies about 0.4 units in front of it, so from the side rounds passed beside the head.
+- **Noise.** Every shot alerts each enemy within the gun's noise radius, through walls.
+- **HUD crosshair** (`src/ui/Crosshair.ts`).
+  - **Where.** Four ticks on the cursor, or 7 units out along the stick.
+  - **Size.** The ticks sit as far apart as rounds can stray there. They turn gold when fully aimed.
+- **Tests.** `npm run check`: 320 unit tests (301 before) and all 17 smoke scenarios pass.
+  - **`tests/aiming.test.ts`** (16 tests):
+    - sights timing, spread, recoil and recovery, and wounded-arm kick and sway;
+    - the aimed walking speed, and no aiming mid-dash;
+    - first rounds within the hip spread and the aimed spread on 40 seeds;
+    - burst climb against the formula;
+    - aimed rounds into a picked head on all 40 seeds;
+    - gunfire noise in range and out of it;
+    - picking a body, and the front one where two overlap;
+    - aiming through the pick;
+    - the camera push keeping Santa on screen, head to toe, at four aspect ratios.
+  - **`tests/input.test.ts`:** aim held on right mouse and LT, the hook on F and RB, presents on LB, and LB no longer dashes.
+- **Smoke.**
+  - **Movement scenario.** It now holds right mouse until the gun is up. Then it checks that the crosshair's ticks close to under half their hip gap, the camera moves more than 2 units toward the cursor, and Santa stays on screen. It saves `movement-aimed`.
+  - **Hook presses.** The smoke scripts press F for the hook.
+  - **Play report.** The level runs look much as before, gunfire noise included.
+    - **Drone calls:** 1 in each EMP run.
+    - **Deaths cancelled by the undying cheat:** 11 and 10 in the EMP level, and 12 and 5 in THE IRON DOME. At M15 they were 7, 12, 10 and 8.
+- **Perf.** Every scene holds 60 fps. The worst CPU cost per frame is in the level scene: step p95 0.4 ms plus draw p95 3.6 ms. The encounter and level scenes each missed one refresh (67 and 50 ms), the shader hitch logged for M21.
 
 ## M18: Gun builder
 
