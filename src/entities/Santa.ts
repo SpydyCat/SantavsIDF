@@ -1,4 +1,5 @@
 import { type Vec2, add, angleOf, clampLength, fromAngle, length, lerp, scale, sub } from '../core/math';
+import type { GunBuild } from '../content/gunParts';
 import { type Box, moveCircle } from '../world/collision';
 import { Health } from './Health';
 import { type Hit, type HitOutcome, NO_EFFECT } from './hits';
@@ -52,7 +53,7 @@ export class Santa {
   readonly radius = SANTA_TUNING.radius;
   readonly health = new Health(SANTA_TUNING.maxHealth);
   readonly wounds = new Wounds(this.health);
-  readonly rifle = new Rifle();
+  readonly rifle: Rifle;
   /** How far the gun is up, and the recoil still settling. */
   readonly sights = new Sights();
   readonly presents = new PresentSack();
@@ -75,9 +76,10 @@ export class Santa {
   private knockbackTimer = 0;
   private scrambleTimer = 0;
 
-  constructor(spawn: Vec2) {
+  constructor(spawn: Vec2, gun?: GunBuild) {
     this.pos = { x: spawn.x, z: spawn.z };
     this.prevPos = { x: spawn.x, z: spawn.z };
+    this.rifle = new Rifle(gun);
   }
 
   get alive(): boolean {
@@ -152,11 +154,13 @@ export class Santa {
     this.sights.update(dt, controls.aiming === true && canAim, this.rifle.stats);
 
     if (this.isDashing) this.knockbackTimer = 0;
+    const gun = this.rifle.stats;
     const walkSpeed =
       SANTA_TUNING.maxSpeed *
       this.wounds.speedFactor *
       (this.applyingFirstAid ? SANTA_TUNING.firstAidSpeed : 1) *
-      lerp(1, this.rifle.stats.aimWalkSpeed, this.sights.amount);
+      gun.walkSpeed *
+      lerp(1, gun.aimWalkSpeed, this.sights.amount);
     const wanted = this.isDashing
       ? scale(this.dashDir, SANTA_TUNING.dashSpeed)
       : add(

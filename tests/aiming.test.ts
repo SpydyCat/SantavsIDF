@@ -5,7 +5,7 @@ import { seededRng } from '../src/core/random';
 import { Enemy } from '../src/entities/Enemy';
 import { SANTA_TUNING, Santa } from '../src/entities/Santa';
 import { Sights } from '../src/entities/Sights';
-import { STARTING_RIFLE as GUN } from '../src/entities/weapon';
+import { STARTING_RIFLE as GUN } from '../src/game/gunStats';
 import { type AimBody, type GroundPicker, SHOT_HEIGHT, aimDirection, pickAimTarget } from '../src/game/aim';
 import type { GameEvent } from '../src/game/events';
 import { Game, type PlayerControls, type ScreenTest } from '../src/game/Game';

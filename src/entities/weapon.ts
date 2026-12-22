@@ -1,20 +1,26 @@
+import type { ActionKind } from '../content/gunParts';
 import type { Caliber } from './ballistics';
 
 /**
- * Everything that makes a gun feel the way it does (Design Doc §4.7). The
- * gunsmith (M18) computes these from parts; until then Santa carries the
- * starting build.
+ * Everything that makes a gun feel the way it does (Design Doc §4.7),
+ * computed from its parts (src/game/gunStats.ts).
  */
 export interface WeaponStats {
   caliber: Caliber;
-  /** Seconds between rounds while the trigger is held. */
+  action: ActionKind;
+  /** Seconds between rounds: while the trigger is held (auto), between pulls (semi), or within a burst. */
   interval: number;
+  /** Rounds per pull of a burst gun (1 otherwise), and seconds between bursts. */
+  burstRounds: number;
+  burstPause: number;
   magazine: number;
   reloadTime: number;
   /** Round speed (units/s), how long a round flies (s), and its size. */
   muzzleVelocity: number;
   roundLife: number;
   roundRadius: number;
+  /** Share of the caliber's damage, penetration and lethality a round carries: the muzzle velocity it left with. */
+  power: number;
   /** How far a round can stray from the aim, radians either side: across, and up or down. From the hip, and fully aimed. */
   hipSpread: number;
   hipVerticalSpread: number;
@@ -29,30 +35,15 @@ export interface WeaponStats {
   aimTime: number;
   /** How far the camera pushes toward the aim when fully aimed (world units). */
   scopeReach: number;
-  /** Walking speed multiplier when fully aimed. */
+  /** Walking speed multipliers: always (a heavy gun slows Santa), and when fully aimed. */
+  walkSpeed: number;
   aimWalkSpeed: number;
+  /** Recoil multiplier when fully aimed and standing still (1 unless a bipod is set down). */
+  braced: number;
   /** Gunfire alerts every enemy within this radius. */
   noise: number;
+  /** Loaded weight (kg), overall length (inches) and price, for the workshop. */
+  weight: number;
+  length: number;
+  price: number;
 }
-
-/** The rifle Santa takes at the crash site: a 5.56 carbine with iron sights. */
-export const STARTING_RIFLE: WeaponStats = {
-  caliber: '5.56',
-  interval: 0.1,
-  magazine: 30,
-  reloadTime: 1.5,
-  muzzleVelocity: 38,
-  roundLife: 0.5,
-  roundRadius: 0.08,
-  hipSpread: 0.03,
-  hipVerticalSpread: 0.045,
-  aimedSpread: 0.008,
-  aimedVerticalSpread: 0.012,
-  recoilClimb: 0.015,
-  recoilSide: 0.006,
-  recoilRecovery: 6,
-  aimTime: 0.25,
-  scopeReach: 3,
-  aimWalkSpeed: 0.5,
-  noise: 12,
-};

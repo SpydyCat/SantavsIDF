@@ -57,7 +57,7 @@ export class WorldView {
     private readonly assets: AssetLibrary,
   ) {
     this.game = game;
-    this.santa = new SantaView(assets);
+    this.santa = new SantaView(assets, game.santa.rifle.build);
     this.hook = new HookView(assets);
     this.geometry = new LevelGeometryView(game.level, assets);
     this.gates.push(...this.geometry.gates);

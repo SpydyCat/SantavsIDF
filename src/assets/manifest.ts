@@ -21,8 +21,6 @@ export interface ModelSpec {
 export const MODELS = {
   // Santa: Quaternius' "King", CC0 (Poly Pizza), dressed as Santa at runtime (src/render/views/santaCostume.ts).
   santa: { path: 'Models/quaternius/king.glb', fit: 'height', size: 1.95 },
-  // Santa's rifle: Quaternius' "Assault Rifle" (an M4-style carbine), CC0 (Poly Pizza). Authored with the barrel along +X.
-  rifle: { path: 'Models/quaternius/assault-rifle.glb', fit: 'max', size: 0.85, yaw: -Math.PI / 2 },
 
   // Kenney Holiday Kit, CC0.
   presentA: { path: 'Models/kenney-holiday/present-a-cube.glb', fit: 'max', size: 0.46 },

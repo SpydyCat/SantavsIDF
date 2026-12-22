@@ -1,4 +1,5 @@
 import type { Engine } from '../app/Engine';
+import type { GunBuild } from '../content/gunParts';
 import { gameSource, runPlay } from '../app/playLoop';
 import type { Device } from '../entities/devices';
 import type { Enemy } from '../entities/Enemy';
@@ -28,10 +29,10 @@ function arenaSetup(variant: ArenaVariant): ArenaSetup {
   }
 }
 
-/** The test yard: training dummies, a live enemy squad, EMP devices, or the drone range. */
-export function startArena(engine: Engine, variant: ArenaVariant): void {
+/** The test yard: training dummies, a live enemy squad, EMP devices, or the drone range. Santa carries `gun` (default: the starting rifle). */
+export function startArena(engine: Engine, variant: ArenaVariant, gun?: GunBuild): void {
   const { level, enemies, devices } = arenaSetup(variant);
-  const game = new Game(level);
+  const game = new Game(level, { gun });
   for (const enemy of enemies) game.addEnemy(enemy);
   for (const device of devices) game.addDevice(device);
   runPlay(engine, gameSource(game));

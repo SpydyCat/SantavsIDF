@@ -240,6 +240,12 @@ body {
   white-space: nowrap;
 }
 
+.gun-label {
+  transform: translate(-50%, 0);
+  white-space: pre;
+  text-align: center;
+}
+
 .hud-bleeding {
   font-size: 12px;
   font-weight: 800;

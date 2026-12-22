@@ -10,6 +10,8 @@ export type HitKind = 'present' | 'explosion' | 'bullet' | 'hook' | 'melee' | 'e
 /** What a round brought with it when it struck. */
 export interface RoundStrike {
   caliber: Caliber;
+  /** Share of the caliber's blood, lethality and penetration the round still carries. */
+  power: number;
   /** The zone (or machine hull) it struck. */
   strike: Strike;
   /** Uniform random numbers from 0 to 1, drawn when it struck: one against armor, one against the wound's lethality. */

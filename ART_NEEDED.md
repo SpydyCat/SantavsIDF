@@ -16,6 +16,7 @@ Art the game wants but that could not be found under an acceptable license (CC0 
 
 | Need | Where it's used | Current stand-in | What would be ideal |
 | ----- | ----- | ----- | ----- |
+| **Gun parts** | Santa's gun in every build, and the gunsmith (Design Doc §4.7) | Drawn in code from boxes and cylinders in three flat colors (`src/render/gun/gunModel.ts`): receivers sized per caliber, barrels and handguards stretched to length, box and drum magazines, four stocks, iron sights, a red dot, three scopes, four muzzle devices, two foregrips and a bipod. It replaced Quaternius' "Assault Rifle" so that any build fits together. | A modular low-poly kit with the same parts, made to snap together: a receiver per caliber with marked attachment points (barrel, magazine well in each position, stock, optic rail, foregrip rail), barrels and handguards that stretch cleanly, and magazines in four sizes. |
 | **Present sack** | Santa's back; where thrown presents come from | None. Presents appear at the rifle's muzzle. | A bulging sack, worn on the back, that a present can be pulled from. |
 | **Candy-cane grappling hook** | Santa's secondary weapon | A striped line drawn in code with Kenney's candy cane (CC0) at the tip. | A cane hook with a rope or ribbon. |
 | **Santa's sleigh**, intact and wrecked | Act 0 crash site, hub, ending liftoff | None. Only small toboggan sleds exist under CC0. | A full-size sleigh with a wrecked variant. |

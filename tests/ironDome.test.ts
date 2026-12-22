@@ -8,7 +8,7 @@ import { InterceptorDrone } from '../src/entities/InterceptorDrone';
 import { LAUNCHER, LauncherBattery } from '../src/entities/LauncherBattery';
 import { makePresent, makeRound } from '../src/entities/Projectile';
 import { RADAR_TRUCK, RadarTruck } from '../src/entities/RadarTruck';
-import { STARTING_RIFLE as RIFLE } from '../src/entities/weapon';
+import { STARTING_RIFLE as RIFLE } from '../src/game/gunStats';
 import type { GameEvent } from '../src/game/events';
 import { Game, type PlayerControls, type ScreenTest } from '../src/game/Game';
 import { ABSORB_SPIRIT, CRACK_DELAY, IronDomeRunner, LAUNCH_COST, PHASE_BEAT } from '../src/game/IronDomeRunner';

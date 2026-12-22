@@ -49,7 +49,9 @@ export function stepProjectile(p: Projectile, dt: number, world: ProjectileWorld
     const impact = lerpVec(p.pos, next, target.t);
     const from = add(impact, scale(normalize(p.vel), -1));
     const hit: Hit = { kind: p.kind === 'present' ? 'present' : 'bullet', damage: p.damage, from };
-    if (p.caliber) hit.round = { caliber: p.caliber, strike: target.strike, armorRoll: world.rng(), fatalRoll: world.rng() };
+    if (p.caliber) {
+      hit.round = { caliber: p.caliber, power: p.power, strike: target.strike, armorRoll: world.rng(), fatalRoll: world.rng() };
+    }
     if (target.enemy) world.hitEnemy(target.enemy, hit);
     else if (target.device) world.hitDevice(target.device, hit);
     else world.hitSanta(hit);

@@ -1,8 +1,10 @@
 import { type AnimationClip, AnimationMixer, ConeGeometry, Group, Mesh, type MeshToonMaterial, type Object3D, Vector3 } from 'three';
 import type { AssetLibrary } from '../../assets/AssetLibrary';
+import type { GunBuild } from '../../content/gunParts';
 import { dot, fromAngle, length, lerpVec, scale } from '../../core/math';
 import type { Santa } from '../../entities/Santa';
 import { Animator } from '../Animator';
+import { gunModel } from '../gun/gunModel';
 import { noOutline, toonMaterial } from '../toon';
 import { ScrambleSparks } from './ScrambleSparks';
 import { dressAsSanta, requireBone } from './santaCostume';
@@ -26,12 +28,7 @@ const HURT_FLASH = 0.15;
 const SHOOTING_HOLD = 0.2;
 const MUZZLE_FLASH = 0.05;
 
-/** Where Santa's right hand closes on the rifle, in the rifle model's space (barrel along +Z, magazine bottom at y = 0). */
-const GRIP = new Vector3(0, 0.12, -0.17);
-/** The end of the barrel, in the same space. */
-const MUZZLE = new Vector3(0, 0.23, 0.43);
-
-/** Santa's model, his rifle and its muzzle flash, animation, hurt flash and death. Faces +Z at rotation.y = 0. */
+/** Santa's model, his gun (built from its parts) and its muzzle flash, animation, hurt flash and death. Faces +Z at rotation.y = 0. */
 export class SantaView {
   readonly root = new Group();
   private readonly model: Object3D;
@@ -43,7 +40,7 @@ export class SantaView {
   private shootingTimer = 0;
   private flashTimer = 0;
 
-  constructor(assets: AssetLibrary) {
+  constructor(assets: AssetLibrary, gun: GunBuild) {
     this.model = assets.instance('santa', { uniqueMaterials: true });
     dressAsSanta(this.model);
     this.model.traverse((o) => {
@@ -55,10 +52,10 @@ export class SantaView {
     for (const name of Object.values(CLIP)) {
       if (!clips.some((c) => c.name === name)) throw new Error(`Santa model has no clip "${name}"`);
     }
-    const rifle = assets.instance('rifle');
-    gripRifle(this.model, requireBone(this.model, 'WristR'), rifle, clips.find((c) => c.name === CLIP.idle)!);
-    this.flash = muzzleFlash();
-    rifle.add(this.flash);
+    const rifle = gunModel(gun);
+    gripRifle(this.model, requireBone(this.model, 'WristR'), rifle.root, clips.find((c) => c.name === CLIP.idle)!);
+    this.flash = muzzleFlash(rifle.muzzle);
+    rifle.root.add(this.flash);
 
     this.animator = new Animator(this.model, clips);
     this.animator.play(CLIP.idle);
@@ -126,8 +123,9 @@ export class SantaView {
 }
 
 /**
- * Puts the rifle in Santa's right hand. In the aiming pose it points straight
- * ahead and stands upright with GRIP in the hand; parented to the wrist, it then follows every clip.
+ * Puts the gun in Santa's right hand. In the aiming pose it points straight
+ * ahead and stands upright with its origin (the grip) in the hand; parented
+ * to the wrist, it then follows every clip.
  */
 function gripRifle(model: Object3D, hand: Object3D, rifle: Object3D, aimPose: AnimationClip): void {
   const mixer = new AnimationMixer(model);
@@ -135,7 +133,7 @@ function gripRifle(model: Object3D, hand: Object3D, rifle: Object3D, aimPose: An
   mixer.setTime(0);
   model.updateMatrixWorld(true);
   const handAt = model.worldToLocal(hand.getWorldPosition(new Vector3()));
-  rifle.position.copy(handAt).sub(GRIP);
+  rifle.position.copy(handAt);
   model.add(rifle);
   model.updateMatrixWorld(true);
   hand.attach(rifle);
@@ -143,11 +141,11 @@ function gripRifle(model: Object3D, hand: Object3D, rifle: Object3D, aimPose: An
   mixer.uncacheRoot(model);
 }
 
-/** A short, bright cone out of the barrel, shown for a moment after each shot. */
-function muzzleFlash(): Mesh {
+/** A short, bright cone out of the barrel at `muzzle`, shown for a moment after each shot. */
+function muzzleFlash(muzzle: Vector3): Mesh {
   const flash = new Mesh(new ConeGeometry(0.07, 0.24, 6), toonMaterial(0xffe680, { emissive: 0xffb703, emissiveIntensity: 1.4 }));
   flash.geometry.rotateX(Math.PI / 2); // tip along +Z, out of the barrel
-  flash.position.copy(MUZZLE).add(new Vector3(0, 0, 0.12));
+  flash.position.copy(muzzle).add(new Vector3(0, 0, 0.12));
   noOutline(flash);
   flash.visible = false;
   return flash;

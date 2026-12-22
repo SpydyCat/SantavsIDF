@@ -1,7 +1,8 @@
 import { type Vec2, scale } from '../core/math';
 import { CALIBERS, type Caliber, MUZZLE_HEIGHT } from './ballistics';
 import type { Team } from './hits';
-import { STARTING_RIFLE, type WeaponStats } from './weapon';
+import { STARTING_RIFLE } from '../game/gunStats';
+import type { WeaponStats } from './weapon';
 
 export type ProjectileKind = 'present' | 'bullet';
 
@@ -25,6 +26,8 @@ export interface Projectile {
   readonly slope: number;
   /** The round fired; null for presents. */
   readonly caliber: Caliber | null;
+  /** Share of the caliber's punch the round carries (a short barrel or a suppressor costs some). */
+  readonly power: number;
   readonly radius: number;
   /** Damage to whatever it hits directly (machines, for rounds: people are wounded by the caliber). */
   readonly damage: number;
@@ -59,6 +62,7 @@ export function makePresent(pos: Vec2, dir: Vec2): Projectile {
     prevHeight: PRESENT.height,
     slope: 0,
     caliber: null,
+    power: 1,
     radius: PRESENT.radius,
     damage: PRESENT.damage,
     life: PRESENT.life,
@@ -69,7 +73,7 @@ export function makePresent(pos: Vec2, dir: Vec2): Projectile {
 
 /** One round from Santa's gun, rising `slope` per unit travelled. */
 export function makeRound(pos: Vec2, dir: Vec2, slope: number, gun: WeaponStats = STARTING_RIFLE): Projectile {
-  return bullet('santa', pos, dir, gun.muzzleVelocity, slope, gun.caliber, gun.roundLife, MUZZLE_HEIGHT, gun.roundRadius);
+  return bullet('santa', pos, dir, gun.muzzleVelocity, slope, gun.caliber, gun.roundLife, MUZZLE_HEIGHT, gun.roundRadius, gun.power);
 }
 
 export interface BulletOptions {
@@ -96,6 +100,7 @@ function bullet(
   life: number,
   height: number,
   radius: number,
+  power = 1,
 ): Projectile {
   return {
     id: nextProjectileId++,
@@ -108,8 +113,9 @@ function bullet(
     prevHeight: height,
     slope,
     caliber,
+    power,
     radius,
-    damage: CALIBERS[caliber].damage,
+    damage: CALIBERS[caliber].damage * power,
     life,
     explosive: null,
     alive: true,

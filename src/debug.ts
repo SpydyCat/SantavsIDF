@@ -19,6 +19,12 @@ export interface BaseDebugHook {
   menu(): MenuState | null;
 }
 
+/** The gun check screen (?sandbox=gun). */
+export interface GunGalleryDebugHook extends BaseDebugHook {
+  /** Each build shown: why it cannot be made (null if it can), and its length in inches when it can. */
+  guns(): { name: string; problem: string | null; length: number | null }[];
+}
+
 /** The title and slice-complete screens. */
 export interface TitleDebugHook extends BaseDebugHook {
   music(): { track: string; playing: boolean; volume: number };
@@ -203,7 +209,7 @@ export interface AudioDebugHook {
 
 declare global {
   interface Window {
-    __game?: BaseDebugHook & Partial<LevelDebugHook & BossDebugHook & StoryDebugHook>;
+    __game?: BaseDebugHook & Partial<LevelDebugHook & BossDebugHook & StoryDebugHook & GunGalleryDebugHook>;
     __audio?: AudioDebugHook;
   }
 }

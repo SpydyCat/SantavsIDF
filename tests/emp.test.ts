@@ -3,7 +3,7 @@ import { type Vec2, angleOf, angleDifference, sub } from '../src/core/math';
 import { EMP_CANISTER, EmpCanister, JAMMER, JammerPylon, RELAY, Relay } from '../src/entities/devices';
 import { Drone } from '../src/entities/Drone';
 import { makePresent } from '../src/entities/Projectile';
-import { STARTING_RIFLE as RIFLE } from '../src/entities/weapon';
+import { STARTING_RIFLE as RIFLE } from '../src/game/gunStats';
 import { ShieldOperator } from '../src/entities/ShieldOperator';
 import { TECH_SOLDIER, TechSoldier } from '../src/entities/TechSoldier';
 import type { GameEvent } from '../src/game/events';

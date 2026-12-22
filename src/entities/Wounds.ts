@@ -78,24 +78,29 @@ export class Wounds {
     return this.dressed.has(zone);
   }
 
-  /** A round struck `zone`. `armorRoll` and `fatalRoll` are uniform random numbers from 0 to 1. */
-  takeRound(zone: Zone, caliber: Caliber, armorRoll: number, fatalRoll: number): WoundOutcome {
+  /**
+   * A round struck `zone`. `armorRoll` and `fatalRoll` are uniform random
+   * numbers from 0 to 1. `power` is the share of the caliber's blood,
+   * lethality and penetration the round still carries.
+   */
+  takeRound(zone: Zone, caliber: Caliber, armorRoll: number, fatalRoll: number, power = 1): WoundOutcome {
     if (this.dead) return { dealt: 0, stopped: false, zone, fatal: false };
     const round = CALIBERS[caliber];
+    const blood = round.blood * power;
     const rating = this.armor[zone];
-    if (rating !== undefined && armorRoll < stopChance(rating, round.penetration)) {
-      return { dealt: this.lose(WOUNDS.bruise * round.blood), stopped: true, zone, fatal: false };
+    if (rating !== undefined && armorRoll < stopChance(rating, round.penetration * power)) {
+      return { dealt: this.lose(WOUNDS.bruise * blood), stopped: true, zone, fatal: false };
     }
     const count = this.wound(zone);
     if (zone === 'head') return this.kill('head', zone);
     if (zone === 'chest') {
-      return fatalRoll < round.lethality ? this.kill('chest', zone) : this.bleed(zone, WOUNDS.chest, round.blood);
+      return fatalRoll < round.lethality * power ? this.kill('chest', zone) : this.bleed(zone, WOUNDS.chest, blood);
     }
     if (zone === 'stomach') {
       const fatal = count >= 3 || (count === 2 && fatalRoll < WOUNDS.secondStomachLethality);
-      return fatal ? this.kill('stomach', zone) : this.bleed(zone, WOUNDS.stomach, round.blood);
+      return fatal ? this.kill('stomach', zone) : this.bleed(zone, WOUNDS.stomach, blood);
     }
-    return this.bleed(zone, WOUNDS.limb, round.blood);
+    return this.bleed(zone, WOUNDS.limb, blood);
   }
 
   /**
@@ -225,7 +230,7 @@ export function woundPerson(wounds: Wounds, hit: Hit, pos: Vec2, facing: number)
   const round = hit.round;
   const outcome =
     round && round.strike !== 'hull'
-      ? wounds.takeRound(round.strike, round.caliber, round.armorRoll, round.fatalRoll)
+      ? wounds.takeRound(round.strike, round.caliber, round.armorRoll, round.fatalRoll, round.power)
       : hit.kind === 'explosion'
         ? wounds.takeBlast(hit.damage, hit.fatal ?? false, legFacing(pos, facing, hit.from))
         : wounds.takeBruise(hit.damage);

@@ -10,6 +10,7 @@ import type { Bounds, Enemy, EnemyType, EnemyWorld } from '../entities/Enemy';
 import { type Hit, type HitOutcome, NO_EFFECT, type Team } from '../entities/hits';
 import { type Pickup, cookies } from '../entities/Pickup';
 import { type Explosive, PRESENT, type Projectile, makePresent, makeRound } from '../entities/Projectile';
+import type { GunBuild } from '../content/gunParts';
 import { Santa, type SantaControls } from '../entities/Santa';
 import { WOUNDS } from '../entities/Wounds';
 import { explosionDamage } from '../systems/combat';
@@ -59,6 +60,8 @@ const AIM_HEIGHT_TOLERANCE = 0.5;
 const DEFAULT_AIM_DISTANCE = 8;
 /** The aim height is reached no sooner than this far from the muzzle (a drone right overhead). */
 const MIN_AIM_RUN = 0.25;
+/** Santa counts as standing still (a bipod can be set down) below this speed. */
+const BRACE_SPEED = 0.3;
 
 const ALWAYS_ON_SCREEN: ScreenTest = { isOnScreen: () => true };
 
@@ -104,9 +107,9 @@ export class Game {
 
   constructor(
     readonly level: LevelGeometry,
-    options: { seed?: number } = {},
+    options: { seed?: number; gun?: GunBuild } = {},
   ) {
-    this.santa = new Santa(level.spawn);
+    this.santa = new Santa(level.spawn, options.gun);
     this.solids = level.solids.map((s) => s.box);
     this.rng = seededRng(options.seed ?? 1225);
     this.bounds = { minX: -level.width / 2, maxX: level.width / 2, minZ: -level.depth / 2, maxZ: level.depth / 2 };
@@ -157,7 +160,7 @@ export class Game {
     if (santa.alive && !santa.applyingFirstAid) {
       const aim = controls.aim ?? fromAngle(santa.facing);
       if (controls.reload && santa.rifle.reload()) this.emit({ type: 'reloadStarted' });
-      if (controls.firing && santa.rifle.trigger()) this.fireRound(aim, controls.aimTarget ?? null);
+      if (santa.rifle.pull(controls.firing)) this.fireRound(aim, controls.aimTarget ?? null);
       if (controls.throwPresent && santa.presents.trigger()) this.throwPresent(aim);
       if (controls.hook && this.hook.fire(santa.pos, aim)) this.emit({ type: 'hookFired' });
       if (controls.special) this.trySilentNight(screen);
@@ -315,7 +318,7 @@ export class Game {
       const slope = this.aimSlope(muzzle, aim, target) + stray(this.rng) * spread.up * shake + santa.sights.kickUp;
       this.projectiles.push(makeRound(muzzle, dir, slope, gun));
     });
-    santa.sights.kick(gun, this.rng, shake);
+    santa.sights.kick(gun, this.rng, shake * (this.braced() ? gun.braced : 1));
     this.alertNear(santa.pos, gun.noise);
     if (santa.rifle.reloading) this.emit({ type: 'reloadStarted' });
   }
@@ -325,6 +328,11 @@ export class Game {
    * picked on its target, or else to the aim height of the nearest enemy along
    * `aim` (center mass if there is none).
    */
+  /** Fully aimed and standing still: a bipod is set down. */
+  private braced(): boolean {
+    return this.santa.sights.amount >= 1 && length(this.santa.vel) < BRACE_SPEED;
+  }
+
   private aimSlope(muzzle: Vec2, aim: Vec2, picked: AimTarget | null): number {
     let best: { along: number; height: number } | null = null;
     for (const enemy of this.enemies) {

@@ -20,6 +20,20 @@ export const scenarios = [
     },
   },
   {
+    // Gun check (src/sandbox/gunGallery.ts): the showcase builds drawn from their parts; the stockless bullpup is refused.
+    name: 'gun',
+    query: '?sandbox=gun',
+    async run({ page, assert, waitSteps, shot }) {
+      await waitSteps(10);
+      const guns = await page.evaluate(() => window.__game.guns());
+      const refused = guns.filter((g) => g.problem !== null).map((g) => g.name);
+      assert(guns.length === 8, `the showcase should show 8 builds, got ${guns.length}`);
+      assert(refused.length === 1 && refused[0] === 'Stockless bullpup', `only the stockless bullpup should be refused: ${JSON.stringify(refused)}`);
+      const stats = await shot('gun-gallery');
+      assert(stats.distinctColors > 300, `gun gallery frame looks empty (${stats.distinctColors} colors)`);
+    },
+  },
+  {
     // The game boots into the title screen.
     name: 'boot',
     async run({ page, assert, shot }) {

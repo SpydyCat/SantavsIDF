@@ -784,11 +784,50 @@ Answers to the follow-up questions:
   - A gallery view (`?sandbox=gun&build=…`) shows any build.
 - **ART_NEEDED.md:** better gun part models.
 
-- [ ] Parts catalog and the stock rule
-- [ ] Stats from parts (pure, unit tested), with the built-in balance tests
-- [ ] Gun drawn in code from parts, in Santa's hands
-- [ ] Gun gallery view
-- [ ] Docs, Credits, ART_NEEDED
+- [x] Parts catalog and the stock rule
+- [x] Stats from parts (pure, unit tested), with the built-in balance tests
+- [x] Gun drawn in code from parts, in Santa's hands
+- [x] Gun gallery view
+- [x] Docs, Credits, ART_NEEDED
+
+**Built:**
+
+- **Parts** (`src/content/gunParts.ts`): every slot in the table above, each part with a weight, a price and its effects. Prices wait for the workshop (M19).
+  - **The rule.** `buildProblem` refuses a bullpup without a stock, and a barrel outside 2.5 to 30 inches; `gunStats` throws on either. Every other combination builds: 216,000 of them at three barrel lengths, all tested.
+  - **Builds as text.** `formatBuild` and `parseBuild` write and read `caliber:.50,barrel:2.5,magazinePosition:top`. Slots left out come from the starting build, and a typo is an error rather than a different gun.
+- **Stats from parts** (`src/game/gunStats.ts`, pure). Each stat is the starting rifle's M17 value times how the parts compare with the starting build's. So the starting build (5.56, full auto, 14.5 inches, front magazine, standard size, fixed stock, iron sights, bare muzzle, no foregrip) comes out exactly as tuned, and `STARTING_RIFLE` is now computed from it.
+  - **Muzzle velocity** follows a curve with diminishing returns, measured against each caliber's rated barrel.
+  - **Power.** Velocity sets the round's speed, its range and its *power*: the share of the caliber's blood, lethality, penetration and machine damage it carries. Rounds now carry power through to wounds and armor, and a suppressor costs 15% of it.
+  - **Recoil** scales with the caliber and grows when the barrel is shorter than the caliber's rated one. A heavier gun, a stock, a brake or compensator, and a foregrip reduce it. A bipod cuts it to 40% when Santa is fully aimed and standing still. A harder kick also settles more slowly.
+  - **Spread.** Hip spread depends on the stock, the optic, the foregrip and the weight. Aimed spread depends on the stock, the optic, a top magazine (the sights sit to the side) and the barrel length.
+  - **Aim-in time and walking speed** depend on the overall length and the weight, the optic and the foregrip. A top magazine is slower to aim. A bullpup is 9 inches shorter for the same barrel. A gun over 4.5 kg slows Santa's walk, aimed or not.
+  - **Fire rate, capacity, reload and noise.** Fire rate comes from the action and the caliber. Capacity and reload come from the caliber and the magazine's size and position: a grip holds 3 rounds of .50, and a drum holds 100 of 5.56. Noise comes from the caliber, a short barrel and the muzzle device.
+- **Actions** (`Rifle.pull`). Semi-auto fires once per pull; a pull made too early fires as soon as the gun is ready. Burst fires three rounds per pull, then pauses. Full auto fires while held, as before.
+- **Built-in balance tests** (`tests/gunsmith.test.ts`, 40 seeds where it matters):
+  - **The starting build** reproduces every M17 number, and the M15 balance rules run on it unchanged.
+  - **.50, full auto, top magazine, 2.5-inch barrel.** The build is legal and fires all 10 rounds. Over a sustained aimed burst at a soldier 8 units away, 44 rounds of 400 land (11%); the starting carbine lands all 1,200 from the same position. One shot alerts soldiers in every corner of a 60 × 60 area (noise 55), where the starting carbine (noise 12) alerts none of them.
+  - **Suppressed carbine.** A soldier 6 units away does not hear it but does hear the bare carbine. The rounds keep 85% of their power, so killing an armored soldier at 8 units from the hip takes 0.79 s on average instead of 0.37 s.
+  - **A long 7.62 with an 8× scope** (semi-auto, 24 inches). It kills an armored soldier at 25 units in 0.58 s on average (mostly the round's flight time), and in 0.77 s at most; the starting carbine's rounds expire at 19 units. Up close it is slow: aim-in 0.59 s (0.25 for the carbine), wider hip spread, a slower aimed walk and a slower trigger.
+- **The gun, drawn in code** (`src/render/gun/gunModel.ts`).
+  - **Shapes.** Receiver, barrel, handguard, pistol grip, magazine (box or drum), stock, optic, muzzle device and foregrip are boxes and cylinders, placed from the parts' numbers.
+  - **Placement.** A top magazine stands up and moves the sights to the left side. A bullpup sets the action back in the stock. The magazine is olive, so its position reads at a glance.
+  - **Fit.** The model is built in inches, scaled so the starting carbine is about as long as the model it replaced, with Santa's hand at its origin.
+  - **Cost.** Each build is merged into one mesh per material (at most 4) and cached, so a mission reuses it. Its materials are shared and never disposed, so no shader compiles mid-play.
+  - **Replaces** Quaternius' "Assault Rifle": the model file, its manifest entry, its line in the Quaternius `License.txt` and its name in Credits.txt are gone.
+- **Gallery.**
+  - **`?sandbox=gun`** shows eight showcase builds in profile, with their numbers, and the refused stockless bullpup with the reason. `&build=…` shows one build instead.
+  - **Beyond the plan:** `&build=…` also works in every test yard, so any build can be fired.
+- **Docs.** README (status, sandboxes, layout), ART_NEEDED (a modular gun part kit), Credits.txt.
+- **Tests.**
+  - **`tests/gunsmith.test.ts`** (22 tests): the parts and the rule, every combination, the build text, the stats' relations, the three actions, and the balance rules above.
+  - **`tests/gunModel.test.ts`** (5 tests): the model is as long as its parts add up to, the hand and muzzle sit where they should, a bullpup is 9 inches shorter, a top magazine stands up, and each build is one mesh per material, drawn once.
+  - **Smoke.** A new scenario, `gun`, checks the showcase and saves `gun-gallery`.
+  - **Totals.** `npm run check`: 347 unit tests (320 before) and all 18 smoke scenarios pass.
+  - **Play report.** The starting rifle plays exactly as before. The autopilot's runs vary from run to run: deaths cancelled by the undying cheat were 18 and 14 in the EMP level and 9 and 9 in THE IRON DOME (M17: 11, 10, 12 and 5).
+- **Perf.** Every scene holds 60 fps.
+  - **The gun's cost.** The test yard draws the same 162 calls as with the old model and fewer triangles (49,510, from 54,928).
+  - **Hitches.** The encounter missed 2 refreshes and the level 1 (67 and 50 ms), the shader hitch logged for M21.
+  - **CPU.** The worst per-frame cost is in the level: step p95 0.4 ms plus draw p95 3.6 ms.
 
 ## M19: The workshop: gunsmith, armor and Aid
 
